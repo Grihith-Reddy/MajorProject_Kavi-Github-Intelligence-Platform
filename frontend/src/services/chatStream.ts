@@ -32,8 +32,8 @@ interface StreamRequest {
 
 /**
  * POST /chat/stream and dispatch Server-Sent Events as they arrive.
- * Resolves when the stream ends; rejects if the request cannot be started
- * (callers fall back to the non-streaming endpoint).
+ * Resolves when the stream ends; rejects if the request cannot be started.
+ * The server already falls back to the classic answer inside the stream.
  */
 export async function streamChat(request: StreamRequest, handlers: ChatStreamHandlers): Promise<void> {
   const token = await request.getToken()

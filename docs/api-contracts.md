@@ -127,7 +127,7 @@ Errors return `{"detail": "..."}` with a matching HTTP status. Unexpected server
 All endpoints below require a Firebase bearer token unless noted.
 
 ### Ingestion
-- `POST /ingestion/repositories/sync` body now accepts `full_resync` (default `false`). With `wait=false` the response includes `job_id` and the job starts immediately.
+- `POST /ingestion/repositories/sync` body accepts `full_resync` (default `false`). The job is queued and the response includes `job_id`; poll it with the endpoint below.
 - `GET /ingestion/jobs/{job_id}`: job status with `progress` (`phase`, `processed`, `total`, `current_pr`, `current_title`) and `result_summary`.
 
 ### Chat

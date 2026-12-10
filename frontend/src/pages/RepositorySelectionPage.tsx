@@ -794,8 +794,6 @@ export function RepositorySelectionPage() {
           </>
         )}
 
-        <style>{`
-        `}</style>
       </div>
     </>
   )
