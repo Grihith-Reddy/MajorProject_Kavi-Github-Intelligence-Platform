@@ -34,3 +34,8 @@ Thumbs.db
 .vscode/
 .idea/
 .claude/
+
+# Large local outputs kept out of history (college submission files, launch film project and renders)
+docs/submission/
+docs/launch-video/
+launch-video/
