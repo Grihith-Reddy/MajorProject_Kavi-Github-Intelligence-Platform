@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Link } from 'react-router-dom'
 import { ScanLine } from 'lucide-react'
+import { plural } from '../../utils/format'
 
 import { useAsync } from '../../hooks/useAsync'
 import { useApiClient } from '../../services/apiClient'
@@ -27,8 +28,8 @@ function relativeDays(value?: string | null): string {
   const days = Math.round((Date.now() - Date.parse(value)) / 86_400_000)
   if (!Number.isFinite(days)) return 'unknown'
   if (days < 1) return 'today'
-  if (days < 60) return `${days} days ago`
-  return `${Math.round(days / 30)} months ago`
+  if (days < 60) return `${plural(days, 'day')} ago`
+  return `${plural(Math.round(days / 30), 'month')} ago`
 }
 
 export function KnowledgeMapPanel({ repoId }: { repoId: string }) {

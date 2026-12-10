@@ -805,7 +805,11 @@ export function RepositorySelectionPage() {
                 <div className="repo-empty-icon">
                   <Search size={24} color="rgb(var(--kv-ink-rgb) / 0.4)" />
                 </div>
-                <p className="font-archivo">No repositories match your filter.</p>
+                <p className="font-archivo">
+                  {(data?.repositories?.length ?? 0) === 0
+                    ? 'No repositories found. Check that the KAVI GitHub App can see your repositories.'
+                    : 'No repositories match your filter.'}
+                </p>
               </motion.div>
             )}
           </>

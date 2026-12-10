@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { AlertCircle, ArrowLeft, ExternalLink, GitBranch, GitCommitHorizontal, GitMerge, GitPullRequest, Search, Users2, X } from 'lucide-react'
+import { plural } from '../utils/format'
 
 import { useAsync } from '../hooks/useAsync'
 import { useApiClient } from '../services/apiClient'
@@ -24,8 +25,8 @@ function relative(ms: number) {
   const days = Math.round((Date.now() - ms) / 86_400_000)
   if (days < 1) return 'today'
   if (days === 1) return 'yesterday'
-  if (days < 30) return `${days} days ago`
-  if (days < 365) return `${Math.round(days / 30)} months ago`
+  if (days < 30) return `${plural(days, 'day')} ago`
+  if (days < 365) return `${plural(Math.max(1, Math.round(days / 30)), 'month')} ago`
   return `${(days / 365).toFixed(1)} years ago`
 }
 const day = (ms: number) => (ms ? new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '—')
@@ -34,8 +35,8 @@ function duration(fromMs: number, toMs: number) {
   if (!fromMs || !toMs || toMs < fromMs) return '—'
   const hours = (toMs - fromMs) / 3_600_000
   if (hours < 1) return 'under an hour'
-  if (hours < 48) return `${Math.round(hours)} hours`
-  return `${Math.round(hours / 24)} days`
+  if (hours < 48) return plural(Math.round(hours), 'hour')
+  return plural(Math.round(hours / 24), 'day')
 }
 
 export function GitExplorerPage() {
@@ -286,7 +287,7 @@ function GraphView({ layout, selected, hovered, onHover, onSelect }: {
                     <span aria-label="into">→</span>
                     <code className="gx-branch" title={pr.base}>{pr.base}</code>
                   </span>
-                  <span>{pr.commit_count || pr.commits.length} commits</span>
+                  <span>{plural(pr.commit_count || pr.commits.length, 'commit')}</span>
                   <span>{relative(pr.eventAt)}</span>
                 </span>
               </button>
@@ -387,7 +388,7 @@ function DetailDrawer({ pr, repoId, onClose }: { pr: ExplorerPr; repoId: string;
 function BranchesView({ branches, mainBranch }: { branches: ReturnType<typeof summariseBranches>; mainBranch: string }) {
   return (
     <section className="gx-card gx-table-card">
-      <p className="gx-muted gx-pad-b">{branches.length} branches have opened pull requests into <code className="gx-branch">{mainBranch}</code> or other branches.</p>
+      <p className="gx-muted gx-pad-b">{branches.length === 1 ? '1 branch has' : `${branches.length} branches have`} opened pull requests into <code className="gx-branch">{mainBranch}</code> or other branches.</p>
       <div className="gx-table-scroll">
         <table className="gx-table">
           <thead><tr><th>Branch</th><th>Into</th><th>PRs</th><th>Commits</th><th>Status</th><th>Active for</th><th>Last activity</th></tr></thead>
@@ -481,7 +482,7 @@ function ActivityView({ months, prs }: { months: ReturnType<typeof monthlyActivi
       <section className="gx-card">
         <h2 className="gx-section-title">At a glance</h2>
         <dl className="gx-facts gx-facts-col">
-          <div><dt>Average time to merge</dt><dd>{avgHours ? (avgHours < 48 ? `${Math.round(avgHours)} hours` : `${Math.round(avgHours / 24)} days`) : '—'}</dd></div>
+          <div><dt>Average time to merge</dt><dd>{avgHours ? (avgHours < 48 ? plural(Math.round(avgHours), 'hour') : plural(Math.round(avgHours / 24), 'day')) : '—'}</dd></div>
           <div><dt>Busiest month</dt><dd>{busiest ? `${busiest.month} · ${busiest.opened} opened` : '—'}</dd></div>
           <div><dt>Merge rate</dt><dd>{prs.length ? `${Math.round((merges.length / prs.length) * 100)}%` : '—'}</dd></div>
           <div><dt>Months with activity</dt><dd>{months.length}</dd></div>

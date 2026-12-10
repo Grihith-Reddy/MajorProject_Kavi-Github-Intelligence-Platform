@@ -12,3 +12,8 @@ export function formatAsOf(value: string): string {
     ? new Date(parsed).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
     : value
 }
+
+/** "1 commit", "3 commits"; pass the plural when it is not just word + "s". */
+export function plural(count: number, word: string, pluralWord = `${word}s`): string {
+  return `${count} ${count === 1 ? word : pluralWord}`
+}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import { AlertCircle, MessageSquarePlus } from 'lucide-react'
+import { plural } from '../../utils/format'
 
 import { useApiClient } from '../../services/apiClient'
 import { listConversations, type ConversationSummary } from '../../services/chatService'
@@ -71,7 +72,7 @@ export function ConversationHistory({
           >
             <span className="kv-history-title">{conversation.title || 'Conversation'}</span>
             <span className="kv-history-meta">
-              {Math.max(1, Math.round((conversation.message_count ?? 0) / 2))} question{Math.round((conversation.message_count ?? 0) / 2) === 1 ? '' : 's'}
+              {plural(Math.max(1, Math.round((conversation.message_count ?? 0) / 2)), 'question')}
               {conversation.last_message_at ? ` · ${relativeTime(conversation.last_message_at)}` : ''}
             </span>
           </motion.button>
