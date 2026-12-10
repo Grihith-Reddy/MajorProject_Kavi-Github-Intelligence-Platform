@@ -52,7 +52,6 @@ export function KnowledgeTimelinePage() {
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Gabarito:wght@400;500;600;700&family=Archivo:wght@400;500;600;700&display=swap');
         .tl-grid { display: grid; gap: 16px; }
         .tl-stats { grid-template-columns: repeat(4, 1fr); }
         @media (max-width: 900px) { .tl-stats { grid-template-columns: repeat(2, 1fr); } }

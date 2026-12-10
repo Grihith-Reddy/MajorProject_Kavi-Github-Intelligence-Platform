@@ -332,7 +332,6 @@ export function LandingPage() {
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Audiowide&family=Gabarito:wght@400;500;600;700&family=Archivo:wght@400;500;600;700&display=swap');
 
         html.lenis, html.lenis body { height: auto; }
         .word { opacity: 0; transform: translateY(12px); margin-right: 0.28em; transition: opacity 0.42s ease, transform 0.42s ease; transition-delay: calc(var(--wi, 0) * 22ms); }

@@ -21,7 +21,6 @@ export function SettingsPage() {
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Gabarito:wght@400;500;600;700&family=Archivo:wght@400;500;600;700&display=swap');
         .st-layout { display: grid; gap: 16px; grid-template-columns: minmax(0,1fr) 280px; align-items: start; }
         @media (max-width: 900px) { .st-layout { grid-template-columns: 1fr; } }
         .st-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }

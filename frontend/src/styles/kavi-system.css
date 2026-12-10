@@ -1,4 +1,5 @@
-@import url('https://fonts.googleapis.com/css2?family=Gabarito:wght@400;500;600;700&family=Archivo:wght@400;500;600;700&display=swap');
+/* Every webfont the app uses, loaded once: Audiowide (KAVI wordmark), Gabarito (labels), Archivo (reading). */
+@import url('https://fonts.googleapis.com/css2?family=Audiowide&family=Gabarito:wght@400;500;600;700&family=Archivo:wght@400;500;600;700&display=swap');
 
 /*
  * KAVI design system: one visual language for every surface.

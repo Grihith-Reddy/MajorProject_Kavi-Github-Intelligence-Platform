@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700;800&display=swap');
 @import "@fontsource-variable/geist";
 
 @tailwind base;
@@ -32,7 +31,7 @@ body,
 }
 
 html {
-  font-family: 'Geist Variable', 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-family: 'Geist Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   color: var(--kavi-text);
   scroll-behavior: smooth;
 }

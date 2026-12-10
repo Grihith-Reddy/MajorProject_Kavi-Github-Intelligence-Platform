@@ -57,7 +57,6 @@ export function TopNav() {
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Audiowide&display=swap');
 
         .kavi-topnav-wrap {
           position: fixed;

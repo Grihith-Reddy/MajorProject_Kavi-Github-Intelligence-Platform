@@ -46,7 +46,6 @@ export function FileDetailPage() {
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Gabarito:wght@400;500;600;700&family=Archivo:wght@400;500;600;700&display=swap');
         .fd-layout { display: grid; gap: 16px; grid-template-columns: minmax(0,1fr) 300px; align-items: start; }
         @media (max-width: 1024px) { .fd-layout { grid-template-columns: 1fr; } }
         @media (max-width: 768px) {

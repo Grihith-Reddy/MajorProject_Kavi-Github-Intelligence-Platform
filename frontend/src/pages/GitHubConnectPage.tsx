@@ -40,7 +40,6 @@ export function GitHubConnectPage() {
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Audiowide&display=swap');        
         .connect-page-wrapper {
           background: var(--kv-surface);
           min-height: 100vh;
