@@ -40,6 +40,14 @@ def _response_excerpt(response: requests.Response, max_chars: int = 400) -> str:
     return " ".join(raw.split())[:max_chars]
 
 
+def _github_unavailable(retry_state: Any) -> None:
+    """After the last retry, answer 503 with a plain message instead of tenacity's bare RetryError."""
+    raise HTTPException(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        detail="GitHub is not responding. Try again in a minute.",
+    ) from retry_state.outcome.exception()
+
+
 class GitHubService:
     def __init__(self, token: str):
         self.token = token
@@ -70,6 +78,7 @@ class GitHubService:
         retry=retry_if_exception_type((requests.RequestException, RetryableGitHubError)),
         wait=wait_exponential(multiplier=1, min=1, max=10),
         stop=stop_after_attempt(settings.OUTBOUND_RETRY_ATTEMPTS),
+        retry_error_callback=_github_unavailable,
     )
     def _request(self, method: str, url: str, allow_wait: bool = False, **kwargs: Any) -> Any:
         github_circuit_breaker.before_request()
@@ -396,6 +405,7 @@ class GitHubService:
     retry=retry_if_exception_type((requests.RequestException, RetryableGitHubError)),
     wait=wait_exponential(multiplier=1, min=1, max=10),
     stop=stop_after_attempt(settings.OUTBOUND_RETRY_ATTEMPTS),
+    retry_error_callback=_github_unavailable,
 )
 def exchange_code_for_token(code: str, code_verifier: str) -> dict[str, Any]:
     github_circuit_breaker.before_request()
@@ -441,6 +451,7 @@ def exchange_code_for_token(code: str, code_verifier: str) -> dict[str, Any]:
     retry=retry_if_exception_type((requests.RequestException, RetryableGitHubError)),
     wait=wait_exponential(multiplier=1, min=1, max=10),
     stop=stop_after_attempt(settings.OUTBOUND_RETRY_ATTEMPTS),
+    retry_error_callback=_github_unavailable,
 )
 def get_authenticated_user(token: str) -> dict[str, Any]:
     github_circuit_breaker.before_request()
