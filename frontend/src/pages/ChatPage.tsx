@@ -7,7 +7,7 @@ import { ConversationHistory } from '../features/chat/ConversationHistory'
 import { streamChat, type AgentTraceStep } from '../services/chatStream'
 import { useAsync } from '../hooks/useAsync'
 import { useApiClient } from '../services/apiClient'
-import { ChatMode, clearConversations, getConversation, queryChat } from '../services/chatService'
+import { clearConversations, getConversation } from '../services/chatService'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { getApiErrorMessage } from '../utils/errors'
 import { getRepositoryStatus } from '../services/githubService'
@@ -134,18 +134,6 @@ export function ChatPage() {
     })
   }, [])
 
-  const sendWithLegacyEndpoint = async (trimmed: string, mode: ChatMode) => {
-    const data = (await queryChat(api, repoId as string, trimmed, mode, chatConversationId)) as ChatQueryResponse
-    const structured = data.answer_structured || null
-    replaceLiveWith({ role: 'assistant', content: data.answer || "I couldn't generate an answer.", structured }, !structured)
-    if (Array.isArray(data.sources)) setChatSources(data.sources)
-    else if (Array.isArray(data.context)) setChatSources(data.context)
-    else setChatSources([])
-    if (typeof data.conversation_id === 'string' && data.conversation_id.trim()) {
-      setChatConversationId(data.conversation_id.trim())
-    }
-  }
-
   const handleSend = async (input: string) => {
     if (!repoId || !input.trim() || chatLoading) return
     const trimmed = input.trim()
@@ -229,11 +217,9 @@ export function ChatPage() {
     } catch {
       if (controller.signal.aborted) return
       if (!receivedAnything) {
-        try {
-          await sendWithLegacyEndpoint(trimmed, mode)
-        } catch {
-          replaceLiveWith({ role: 'assistant', content: 'An error occurred while processing your query.' }, true)
-        }
+        // The server already falls back to the classic pipeline inside the stream, so a request
+        // that failed before any data would fail the same way again: say so instead of re-sending.
+        replaceLiveWith({ role: 'assistant', content: "Couldn't reach KAVI to answer that. Please try again in a moment." }, false)
       } else {
         updateLiveMessage((message) => ({ ...message, live: false, content: message.content || 'The connection dropped before the answer finished.' }))
       }
@@ -356,9 +342,15 @@ export function ChatPage() {
     }
   }
 
+  const openRequestRef = useRef(0)
   const openConversation = useCallback(async (conversationId: string) => {
+    // A running answer belongs to the conversation being left: stop it so its final event
+    // cannot rename the conversation that is opened next.
+    streamAbortRef.current?.abort()
+    const requestId = ++openRequestRef.current
     try {
       const { messages: rows } = await getConversation(api, conversationId)
+      if (requestId !== openRequestRef.current) return // a later click won
       const mapped: ChatEntry[] = rows
         .filter((row) => row.role === 'user' || row.role === 'assistant')
         .map((row) => {
@@ -386,10 +378,11 @@ export function ChatPage() {
       setChatConversationId(conversationId)
       setStreamingIndex(null)
       scrollToLatestMessage('auto')
-    } catch {
-      // Keep the current conversation if the selected one cannot be loaded.
+    } catch (error) {
+      if (requestId !== openRequestRef.current) return
+      toast.error("Couldn't open that conversation", { description: getApiErrorMessage(error, 'Please try again.') })
     }
-  }, [api, welcomeName, scrollToLatestMessage])
+  }, [api, welcomeName, scrollToLatestMessage, toast])
 
   if (!repoId) {
     return (
