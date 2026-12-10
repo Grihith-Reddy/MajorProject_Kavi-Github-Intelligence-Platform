@@ -298,11 +298,12 @@ def quality_runs(
             """
             SELECT f.reason, f.created_at, LEFT(m.content, 240) AS answer
             FROM chat_feedback f JOIN chat_messages m ON m.id = f.message_id
-            WHERE f.repo_id = :repo_id AND f.rating = -1
+            -- chats are private: show only the caller's own answers (the counts above stay repo-wide)
+            WHERE f.repo_id = :repo_id AND f.rating = -1 AND f.user_id = :user_id
             ORDER BY f.created_at DESC LIMIT 5
             """
         ),
-        {"repo_id": repo_id},
+        {"repo_id": repo_id, "user_id": require_user_id(db, current_user.sub)},
     ).mappings().all()
     rated = int(stats["helpful"]) + int(stats["not_helpful"])
     feedback = {
