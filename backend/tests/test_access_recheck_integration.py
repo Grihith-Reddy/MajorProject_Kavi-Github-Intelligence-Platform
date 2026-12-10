@@ -37,6 +37,15 @@ class AccessRecheckTests(unittest.TestCase):
         self.assertEqual(response.status_code, 404)
         self.assertEqual(self._access_rows(), 0)
 
+    def test_a_github_403_keeps_access(self):
+        self._age_access()
+        with patch("app.core.security.decrypt_token", return_value="t"), patch(
+            "app.services.github_service.GitHubService.get_repository", side_effect=HTTPException(status_code=403, detail="secondary rate limit")
+        ):
+            response = self.client.get(f"/api/knowledge/repositories/{self.repo_id}/git-explorer")
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(self._access_rows(), 1)
+
     def test_access_is_kept_and_refreshed_when_github_still_shows_it(self):
         self._age_access()
         with patch("app.core.security.decrypt_token", return_value="t"), patch(

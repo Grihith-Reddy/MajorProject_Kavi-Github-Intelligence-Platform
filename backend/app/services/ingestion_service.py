@@ -517,7 +517,7 @@ def sync_repository(
     try:
         repo = github.get_repository(repo_full_name)
     except HTTPException as exc:
-        if github_account_id and exc.status_code in (403, 404):
+        if github_account_id and exc.status_code == 404:  # a 403 can be temporary (rate limit, SSO)
             revoke_repository_access(db, repo_full_name, github_account_id)
         raise
     repo_id = _upsert_repository(db, repo, github_account_id)

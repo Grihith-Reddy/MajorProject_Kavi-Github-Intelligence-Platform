@@ -119,7 +119,9 @@ def _recheck_access_on_github(db: Session, access_id: str, full_name: str, token
     try:
         GitHubService(decrypt_token(token_encrypted)).get_repository(full_name)
     except HTTPException as exc:
-        if exc.status_code in (status.HTTP_403_FORBIDDEN, status.HTTP_404_NOT_FOUND):
+        # Only a 404 means GitHub no longer shows the repo to this account. A 403 is usually a
+        # secondary rate limit, SSO enforcement or a blocked app, which can clear on its own.
+        if exc.status_code == status.HTTP_404_NOT_FOUND:
             db.execute(text("DELETE FROM repository_access WHERE id = :id"), {"id": access_id})
             db.commit()
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Repository not found") from exc
