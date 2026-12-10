@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { AlertTriangle, ArrowRight, Clock3, FolderGit2, GitPullRequest, Handshake, RefreshCw, Search, UserRound } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
+import { shortTimeAgo } from '../utils/format'
 
 import { useAsync } from '../hooks/useAsync'
 import { useApiClient } from '../services/apiClient'
@@ -75,17 +76,6 @@ function SyncProgressCapsule({ progress }: { progress?: SyncJobProgress & { stat
   )
 }
 
-function relativeSync(value?: string | null): string {
-  if (!value) return 'Never synced'
-  const minutes = Math.round((Date.now() - Date.parse(value)) / 60000)
-  if (!Number.isFinite(minutes)) return 'Synced'
-  if (minutes < 2) return 'Synced just now'
-  if (minutes < 60) return `Synced ${minutes}m ago`
-  const hours = Math.round(minutes / 60)
-  if (hours < 24) return `Synced ${hours}h ago`
-  return `Synced ${Math.round(hours / 24)}d ago`
-}
-
 function RepoHealthStrip({ repoId, health }: { repoId: string; health: RepositoryHealth }) {
   const insights = (tab: string) => `/insights?repoId=${encodeURIComponent(repoId)}&tab=${tab}`
   return (
@@ -104,7 +94,7 @@ function RepoHealthStrip({ repoId, health }: { repoId: string; health: Repositor
           <UserRound size={12} /> {health.single_expert_modules} single-expert
         </Link>
       ) : null}
-      <span className="repo-health-chip is-muted"><Clock3 size={12} /> {relativeSync(health.synced_at)}</span>
+      <span className="repo-health-chip is-muted"><Clock3 size={12} /> {health.synced_at ? `Synced ${shortTimeAgo(health.synced_at) || 'earlier'}` : 'Never synced'}</span>
     </div>
   )
 }

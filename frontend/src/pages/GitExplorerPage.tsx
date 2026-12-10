@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { AlertCircle, ArrowLeft, ExternalLink, GitBranch, GitCommitHorizontal, GitMerge, GitPullRequest, Search, Users2, X } from 'lucide-react'
-import { plural } from '../utils/format'
+import { plural, daysAgo, formatDay } from '../utils/format'
 
 import { useAsync } from '../hooks/useAsync'
 import { useApiClient } from '../services/apiClient'
@@ -20,16 +20,6 @@ type StatusFilter = 'all' | PrStatus
 
 const STATUS_LABEL: Record<PrStatus, string> = { merged: 'Merged', open: 'Open', closed: 'Closed' }
 
-function relative(ms: number) {
-  if (!ms) return 'unknown'
-  const days = Math.round((Date.now() - ms) / 86_400_000)
-  if (days < 1) return 'today'
-  if (days === 1) return 'yesterday'
-  if (days < 30) return `${plural(days, 'day')} ago`
-  if (days < 365) return `${plural(Math.max(1, Math.round(days / 30)), 'month')} ago`
-  return `${(days / 365).toFixed(1)} years ago`
-}
-const day = (ms: number) => (ms ? new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '—')
 const parse = (value: string | null | undefined) => (value ? Date.parse(value) || 0 : 0)
 function duration(fromMs: number, toMs: number) {
   if (!fromMs || !toMs || toMs < fromMs) return '—'
@@ -116,7 +106,7 @@ export function GitExplorerView({ repoId, data, error, loading }: {
         <p className="gx-eyebrow">Git Explorer</p>
         <h1 className="gx-title">{shortName}</h1>
         <p className="gx-muted">
-          Every branch, pull request and commit KAVI has synced{Number.isFinite(firstAt) && lastAt ? `, from ${day(firstAt)} to ${day(lastAt)}` : ''}.
+          Every branch, pull request and commit KAVI has synced{Number.isFinite(firstAt) && lastAt ? `, from ${(formatDay(firstAt) || '—')} to ${(formatDay(lastAt) || '—')}` : ''}.
         </p>
       </header>
 
@@ -289,7 +279,7 @@ function GraphView({ layout, selected, hovered, onHover, onSelect }: {
                     <code className="gx-branch" title={pr.base}>{pr.base}</code>
                   </span>
                   <span>{plural(pr.commit_count || pr.commits.length, 'commit')}</span>
-                  <span>{relative(pr.eventAt)}</span>
+                  <span>{daysAgo(pr.eventAt)}</span>
                 </span>
               </button>
             </li>
@@ -323,9 +313,9 @@ function DetailDrawer({ pr, repoId, onClose }: { pr: ExplorerPr; repoId: string;
 
         <dl className="gx-facts">
           <div><dt>Author</dt><dd>{pr.author_login || '—'}</dd></div>
-          <div><dt>Opened</dt><dd>{day(opened)}</dd></div>
-          <div><dt>{pr.status === 'merged' ? 'Merged' : pr.status === 'closed' ? 'Closed' : 'Last update'}</dt><dd>{day(finished || parse(pr.updated_at))}</dd></div>
-          <div><dt>Lifetime</dt><dd>{pr.status === 'open' ? `open ${relative(opened).replace(' ago', '')}` : duration(opened, finished)}</dd></div>
+          <div><dt>Opened</dt><dd>{(formatDay(opened) || '—')}</dd></div>
+          <div><dt>{pr.status === 'merged' ? 'Merged' : pr.status === 'closed' ? 'Closed' : 'Last update'}</dt><dd>{(formatDay(finished || parse(pr.updated_at)) || '—')}</dd></div>
+          <div><dt>Lifetime</dt><dd>{pr.status === 'open' ? `open ${daysAgo(opened).replace(' ago', '')}` : duration(opened, finished)}</dd></div>
         </dl>
 
         {(pr.intent || pr.summary) && (
@@ -347,7 +337,7 @@ function DetailDrawer({ pr, repoId, onClose }: { pr: ExplorerPr; repoId: string;
                   <li key={c.github_sha}>
                     <code className="gx-sha">{link ? <a href={link} target="_blank" rel="noreferrer">{c.github_sha.slice(0, 7)}</a> : c.github_sha.slice(0, 7)}</code>
                     <span className="gx-commit-msg">{c.message || '(no message)'}</span>
-                    <span className="gx-muted gx-commit-meta">{c.author_name || 'unknown'} · {relative(parse(c.committed_at))}</span>
+                    <span className="gx-muted gx-commit-meta">{c.author_name || 'unknown'} · {daysAgo(parse(c.committed_at))}</span>
                   </li>
                 )
               })}
@@ -402,7 +392,7 @@ function BranchesView({ branches, mainBranch }: { branches: ReturnType<typeof su
                 <td>{b.commits}</td>
                 <td><span className={`gx-badge gx-badge-${b.status}`}>{STATUS_LABEL[b.status]}</span></td>
                 <td>{duration(b.firstAt, b.lastAt)}</td>
-                <td>{relative(b.lastAt)}</td>
+                <td>{daysAgo(b.lastAt)}</td>
               </tr>
             ))}
           </tbody>
@@ -428,7 +418,7 @@ function PeopleView({ people, commits }: { people: ReturnType<typeof summarisePe
             <thead><tr><th>Person</th><th>PRs authored</th><th>Reviews</th><th>Comments</th><th>Last seen</th></tr></thead>
             <tbody>
               {people.map((p) => (
-                <tr key={p.login}><td>{p.login}</td><td>{p.authored}</td><td>{p.reviewed}</td><td>{p.commented}</td><td>{relative(p.lastAt)}</td></tr>
+                <tr key={p.login}><td>{p.login}</td><td>{p.authored}</td><td>{p.reviewed}</td><td>{p.commented}</td><td>{daysAgo(p.lastAt)}</td></tr>
               ))}
             </tbody>
           </table>

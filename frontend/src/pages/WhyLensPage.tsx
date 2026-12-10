@@ -14,6 +14,7 @@ import {
   Search,
 } from 'lucide-react'
 import { safeExternalUrl } from '../utils/safeUrl'
+import { formatDay } from '../utils/format'
 
 import cloudImg from '../assets/cloud.webp'
 import { CodeLens } from '../features/whylens/CodeLens'
@@ -27,12 +28,6 @@ import { getApiErrorMessage } from '../utils/errors'
 import { asRepoId, readStoredRepoId } from '../utils/repoId'
 
 const CARD_COLORS = ['var(--kv-sand)', 'var(--kv-lilac)', 'var(--kv-peach)', 'var(--kv-ice)', 'var(--kv-sage)', 'var(--kv-mint)']
-
-function formatDate(value?: string | null): string {
-  if (!value) return ''
-  const parsed = Date.parse(value)
-  return Number.isFinite(parsed) ? new Date(parsed).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : ''
-}
 
 // ── File picker ─────────────────────────────────────────────────────────────
 
@@ -358,7 +353,7 @@ export function WhyLensPage() {
                     <p className="wl-intent-meta">
                       {(activePr?.author_login ?? activeSegment.author_login ?? activeSegment.author_name) || 'Unknown author'}
                       {' · '}
-                      {formatDate(activePr?.merged_at ?? activeSegment.committed_at)}
+                      {formatDay(activePr?.merged_at ?? activeSegment.committed_at)}
                     </p>
 
                     {activePr?.intent ? (

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Link } from 'react-router-dom'
 import { ScanLine } from 'lucide-react'
-import { plural } from '../../utils/format'
+import { daysAgo } from '../../utils/format'
 
 import { useAsync } from '../../hooks/useAsync'
 import { useApiClient } from '../../services/apiClient'
@@ -21,15 +21,6 @@ const RISK_META: Record<ModuleRisk, { label: string; fill: string; ring: string;
 function shortName(path: string): string {
   const parts = path.split('/')
   return parts[parts.length - 1] || path
-}
-
-function relativeDays(value?: string | null): string {
-  if (!value) return 'unknown'
-  const days = Math.round((Date.now() - Date.parse(value)) / 86_400_000)
-  if (!Number.isFinite(days)) return 'unknown'
-  if (days < 1) return 'today'
-  if (days < 60) return `${plural(days, 'day')} ago`
-  return `${plural(Math.round(days / 30), 'month')} ago`
 }
 
 export function KnowledgeMapPanel({ repoId }: { repoId: string }) {
@@ -146,7 +137,7 @@ export function KnowledgeMapPanel({ repoId }: { repoId: string }) {
                     <span className="ins-owner-name">@{person.login}</span>
                     <span className="ins-owner-bar"><motion.span initial={{ width: 0 }} animate={{ width: `${Math.round(person.share * 100)}%` }} transition={{ type: 'spring', stiffness: 140, damping: 22 }} /></span>
                     <span className="ins-owner-share kv-num">{Math.round(person.share * 100)}%</span>
-                    <span className="ins-owner-seen">active {relativeDays(person.last_seen_at)}</span>
+                    <span className="ins-owner-seen">active {daysAgo(person.last_seen_at)}</span>
                   </li>
                 ))}
               </ul>

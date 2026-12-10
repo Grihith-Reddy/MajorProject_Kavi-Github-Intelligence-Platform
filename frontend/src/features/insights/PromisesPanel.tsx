@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowUpRight, Check, GitPullRequest, RotateCcw, X } from 'lucide-react'
 import { safeExternalUrl } from '../../utils/safeUrl'
+import { daysAgo } from '../../utils/format'
 
 import { useAsync } from '../../hooks/useAsync'
 import { useApiClient } from '../../services/apiClient'
@@ -27,14 +28,6 @@ function daysSince(value?: string | null): number | null {
   if (!value) return null
   const parsed = Date.parse(value)
   return Number.isFinite(parsed) ? Math.max(0, Math.round((Date.now() - parsed) / 86_400_000)) : null
-}
-
-function ageLabel(days: number | null): string {
-  if (days === null) return 'date unknown'
-  if (days < 1) return 'today'
-  if (days < 31) return `${days} day${days === 1 ? '' : 's'} ago`
-  const months = Math.round(days / 30)
-  return months < 12 ? `${months} month${months === 1 ? '' : 's'} ago` : `${(days / 365).toFixed(1)} years ago`
 }
 
 export function PromisesPanel({ repoId }: { repoId: string }) {
@@ -135,7 +128,7 @@ export function PromisesPanel({ repoId }: { repoId: string }) {
                 >
                   <div className="ins-promise-top">
                     <span className="ins-kind" style={{ background: meta.color }}>{meta.label}</span>
-                    <span className="ins-promise-age">{ageLabel(age)}</span>
+                    <span className="ins-promise-age">{daysAgo(promise.made_at)}</span>
                   </div>
                   <p className="ins-promise-title">{promise.summary || promise.quote}</p>
                   {promise.summary && <p className="ins-promise-quote">“{promise.quote}”</p>}
