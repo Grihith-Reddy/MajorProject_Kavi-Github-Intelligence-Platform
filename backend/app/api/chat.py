@@ -1745,7 +1745,8 @@ def chat_query(
         db.rollback()
         logger.warning("Chat memory context unavailable; continuing without persisted memory", exc_info=True)
         conversation = conversation or {
-            "id": payload.conversation_id,
+            # Never the client-supplied id: ownership was not verified, so nothing may be written to it.
+            "id": None,
             "repo_id": payload.repo_id,
             "title": None,
             "status": "active",
