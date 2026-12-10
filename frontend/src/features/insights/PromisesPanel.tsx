@@ -7,6 +7,7 @@ import { useApiClient } from '../../services/apiClient'
 import { getPromises, setPromiseStatus, type PromiseItem, type PromiseKind, type PromiseStatus } from '../../services/insightsService'
 import { PanelError, PanelSkeleton } from './PanelStates'
 import { useToast } from '../toast/toastContext'
+import { getApiErrorMessage } from '../../utils/errors'
 
 const KIND_META: Record<PromiseKind, { label: string; color: string }> = {
   follow_up: { label: 'Follow-up', color: 'var(--kv-ice)' },
@@ -59,6 +60,8 @@ export function PromisesPanel({ repoId }: { repoId: string }) {
         const count = (s: PromiseStatus) => next.filter((p) => p.status === s).length
         return { ...current, promises: next, stats: { ...current.stats, open: count('open'), kept: count('kept'), dismissed: count('dismissed') } }
       })
+    } catch (err) {
+      toast.error('Couldn’t update the promise', { description: getApiErrorMessage(err, 'Please try again.') })
     } finally {
       setBusy(null)
     }
@@ -66,9 +69,9 @@ export function PromisesPanel({ repoId }: { repoId: string }) {
 
   if (loading) return <PanelSkeleton rows={4} />
   if (error) return <PanelError message="Couldn’t load the promise ledger." />
-  const stats = data!.stats
+  const stats = data?.stats
 
-  if (!stats.total) {
+  if (!stats?.total) {
     return (
       <div className="ins-empty">
         <p className="ins-empty-title">No promises found yet</p>
