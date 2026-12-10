@@ -107,6 +107,13 @@ class ToolErrorTests(unittest.TestCase):
         _json.dumps(result)  # must not raise
         self.assertTrue(result["stats"]["first_pr_at"].startswith("2025-04-13"))
 
+    def test_repo_overview_lists_technologies(self):
+        tools = self._tools()
+        context = {"technologies": [{"technology": "Python", "file_count": 12}, {"technology": "TypeScript", "file_count": 4}]}
+        with patch("app.api.chat._build_repo_overview_context", return_value=context):
+            result = tools.repo_overview()
+        self.assertEqual(result["technologies"], ["Python", "TypeScript"])
+
     def test_upstream_http_errors_are_reported(self):
         tools = self._tools()
         with patch.object(RepoAgentTools, "read_file", side_effect=HTTPException(status_code=404, detail="GitHub resource not found")):

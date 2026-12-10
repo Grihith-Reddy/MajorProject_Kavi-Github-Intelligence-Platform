@@ -466,7 +466,7 @@ class RepoAgentTools:
             "top_directories": (context.get("top_directories") or [])[:12],
             "top_files": [f.get("file_path") for f in (context.get("top_files") or [])[:15]],
             "top_tags": [t.get("tag") for t in (context.get("top_tags") or [])[:15]],
-            "technologies": [t.get("name") for t in (context.get("technologies") or [])][:12],
+            "technologies": [t.get("technology") for t in (context.get("technologies") or [])][:12],
             "contributors": [{"login": c.get("author_login"), "prs": c.get("pr_count")} for c in (context.get("contributors") or [])[:8]],
             "monthly_activity": monthly[-12:],
         }
