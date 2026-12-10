@@ -180,8 +180,13 @@ class AIService:
         self._gemini_enabled = provider == "gemini" and bool(settings.AI_API_KEY)
 
     def summarize_pr(self, pr_payload: dict[str, Any]) -> dict[str, Any]:
+        """Summarise a PR. The result's "model" says who wrote it: the Gemini model, "rule-based"
+        when no AI is configured, or "fallback" when Gemini was configured but failed this time
+        (ingestion stores that and retries the PR on a later sync)."""
+        if not self._gemini_enabled:
+            return {**self._fallback_summary(pr_payload), "model": "rule-based"}
         if not self._can_use_gemini():
-            return self._fallback_summary(pr_payload)
+            return {**self._fallback_summary(pr_payload), "model": "fallback"}
 
         try:
             raw = self._gemini_summary_raw(pr_payload)
@@ -189,10 +194,10 @@ class AIService:
                 parsed = self._extract_json_object(raw)
             except Exception:
                 parsed = self._repair_summary_json(raw)
-            return self._normalize_summary(parsed, pr_payload)
+            return {**self._normalize_summary(parsed, pr_payload), "model": settings.AI_MODEL}
         except Exception as exc:
             logger.warning("Gemini summary failed; using fallback summary (%s)", type(exc).__name__)
-            return self._fallback_summary(pr_payload)
+            return {**self._fallback_summary(pr_payload), "model": "fallback"}
 
     def generate_chat_payload(
         self,

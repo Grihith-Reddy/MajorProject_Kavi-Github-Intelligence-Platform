@@ -289,7 +289,7 @@ def _upsert_knowledge_entry(
         "intent": summary.get("intent"),
         "decisions": json.dumps(summary.get("decisions") or []),
         "risks": json.dumps(summary.get("risks") or []),
-        "ai_model": settings.AI_MODEL,
+        "ai_model": summary.get("model") or settings.AI_MODEL,
         "source_data_hash": source_hash,
     }
 
@@ -448,7 +448,9 @@ def _existing_pr_index(db: Session, repo_id: str) -> dict[int, dict[str, Any]]:
     rows = db.execute(
         text(
             """
-            SELECT pr.github_pr_number, pr.updated_at, (k.id IS NOT NULL) AS has_entry
+            -- a 'fallback' summary was written while Gemini failed: treat it as missing so it is redone
+            SELECT pr.github_pr_number, pr.updated_at,
+                   (k.id IS NOT NULL AND k.ai_model IS DISTINCT FROM 'fallback') AS has_entry
             FROM pull_requests pr
             LEFT JOIN knowledge_entries k ON k.pr_id = pr.id
             WHERE pr.repo_id = :repo_id
@@ -575,7 +577,7 @@ def sync_repository(
                 existing = db.execute(
                     text(
                         """
-                        SELECT id, source_data_hash
+                        SELECT id, source_data_hash, ai_model
                         FROM knowledge_entries
                         WHERE pr_id = :pr_id
                         """
@@ -583,11 +585,19 @@ def sync_repository(
                     {"pr_id": pr_id},
                 ).mappings().first()
 
-                if existing and existing.get("source_data_hash") == source_hash:
+                if (
+                    existing
+                    and existing.get("source_data_hash") == source_hash
+                    and existing.get("ai_model") != "fallback"
+                ):
                     knowledge_entry_id = str(existing["id"])
                 else:
                     summary = ai_service.summarize_pr(payload)
                     knowledge_entry_id = _upsert_knowledge_entry(db, repo_id, pr_id, summary, source_hash)
+                    if summary.get("model") == "fallback" and listed_updated_at:
+                        # Keep the cursor before this PR so the next sync gives it a real summary.
+                        failed_updated_at.append(listed_updated_at)
+                        results["fallback_summaries"] = results.get("fallback_summaries", 0) + 1
 
                 _upsert_file_mappings(db, repo_id, knowledge_entry_id, files)
                 db.commit()
