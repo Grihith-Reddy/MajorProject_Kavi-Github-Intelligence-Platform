@@ -9,6 +9,7 @@ import cloudImg from '../assets/cloud.webp'
 import { getApiErrorMessage } from '../utils/errors'
 import { formatDay } from '../utils/format'
 import { asRepoId } from '../utils/repoId'
+import './KnowledgeTimelinePage.css'
 
 // ─── Shared style tokens ──────────────────────────────────────────────────────
 const CARD: React.CSSProperties = { borderRadius: 28, border: '1px solid var(--kv-line)', background: 'var(--kv-mist)', padding: '24px 28px' }
@@ -52,20 +53,6 @@ export function KnowledgeTimelinePage() {
 
   return (
     <>
-      <style>{`
-        .tl-grid { display: grid; gap: 16px; }
-        .tl-stats { grid-template-columns: repeat(4, 1fr); }
-        @media (max-width: 900px) { .tl-stats { grid-template-columns: repeat(2, 1fr); } }
-        @media (max-width: 500px) { .tl-stats { grid-template-columns: 1fr 1fr; } }
-        .tl-main { grid-template-columns: minmax(0,1fr) 300px; align-items: start; }
-        @media (max-width: 1024px) { .tl-main { grid-template-columns: 1fr; } }
-        @media (max-width: 768px) {
-          .tl-hero-card { padding: 26px 18px 30px !important; border-radius: 20px !important; min-height: 0 !important; }
-          .tl-stat-card { padding: 16px 14px !important; border-radius: 18px !important; }
-          .tl-main-card { padding: 18px 16px !important; border-radius: 20px !important; }
-          .tl-side-card { padding: 16px !important; border-radius: 20px !important; }
-        }
-      `}</style>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
 

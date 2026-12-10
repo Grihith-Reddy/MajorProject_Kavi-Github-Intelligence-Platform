@@ -8,6 +8,7 @@ import { getFileDetails } from '../services/knowledgeService'
 import { formatLineRange } from '../utils/format'
 import { getApiErrorMessage } from '../utils/errors'
 import { asRepoId } from '../utils/repoId'
+import './FileDetailPage.css'
 
 const CARD: React.CSSProperties = { borderRadius: 28, border: '1px solid var(--kv-line)', background: 'var(--kv-mist)', padding: '24px 28px' }
 const INNER_CARD: React.CSSProperties = { borderRadius: 16, border: '1px solid var(--kv-line)', background: 'var(--kv-surface)', padding: '14px 16px' }
@@ -45,15 +46,6 @@ export function FileDetailPage() {
 
   return (
     <>
-      <style>{`
-        .fd-layout { display: grid; gap: 16px; grid-template-columns: minmax(0,1fr) 300px; align-items: start; }
-        @media (max-width: 1024px) { .fd-layout { grid-template-columns: 1fr; } }
-        @media (max-width: 768px) {
-          .fd-hero-card { padding: 24px 18px !important; border-radius: 20px !important; }
-          .fd-main-card { padding: 18px 16px !important; border-radius: 20px !important; }
-          .fd-sidebar-card { padding: 16px !important; border-radius: 20px !important; }
-        }
-      `}</style>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
 

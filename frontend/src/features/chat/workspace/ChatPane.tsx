@@ -12,6 +12,7 @@ import { StreamingText } from './StreamingText'
 import { StructuredAssistantBody } from './StructuredAssistantBody'
 import { QUICK_PROMPTS, followUpsFor, isWelcomeMessage, shouldRenderStructuredAnswer } from './chatHelpers'
 import { type ChatPaneProps } from './chatTypes'
+import './ChatPane.css'
 
 // ─── Chat pane ────────────────────────────────────────────────────────────────
 
@@ -400,63 +401,9 @@ export function ChatPane({ controls, repoId, repositoryName, userName, timeTrave
       )}
       </LayoutGroup>
 
+      {/* Global rules: they must only apply while this page is mounted. */}
       <style>{`
-        @keyframes kavi-cursor-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
         textarea:focus { outline: none !important; box-shadow: none !important; }
-
-        @media (max-width: 1024px) {
-          .db-code-ref-grid {
-            grid-template-columns: 1fr !important;
-          }
-        }
-
-        @media (max-width: 820px) {
-          .db-workspace-shell {
-            top: 78px !important;
-            left: 10px !important;
-            right: 10px !important;
-          }
-
-          .db-workspace-grid {
-            grid-template-columns: 1fr !important;
-            gap: 0 !important;
-          }
-
-          .db-chat-pane {
-            border-radius: 18px !important;
-          }
-
-          .db-chat-messages {
-            padding: 14px 12px 8px !important;
-          }
-
-          .db-message-bubble {
-            max-width: min(94%, 760px) !important;
-            padding: 10px 12px !important;
-            font-size: 13px !important;
-          }
-
-
-          .db-overlay-panel {
-            left: 0 !important;
-            right: 0 !important;
-            width: 100% !important;
-            border-radius: 18px !important;
-            inset-block: 0 !important;
-          }
-        }
-
-        @media (max-width: 480px) {
-          .db-workspace-shell {
-            top: 74px !important;
-            left: 6px !important;
-            right: 6px !important;
-          }
-
-          .db-repo-stats-grid {
-            grid-template-columns: 1fr !important;
-          }
-        }
       `}</style>
     </section>
   )
