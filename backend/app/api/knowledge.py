@@ -34,7 +34,7 @@ def list_entries(
         {"repo_id": repo_id, "limit": limit, "offset": offset},
     ).mappings().all()
     used_pr_fallback = False
-    if not rows:
+    if not rows and offset == 0:  # no knowledge yet: show raw PRs (an empty later page just means the end)
         rows = db.execute(
             text(
                 """
@@ -380,7 +380,7 @@ def evolution(
 @router.get("/repositories/{repo_id}/files")
 def list_files(
     repo_id: str,
-    limit: int = Query(100, le=500),
+    limit: int = Query(100, ge=1, le=500),
     current_user: UserContext = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):

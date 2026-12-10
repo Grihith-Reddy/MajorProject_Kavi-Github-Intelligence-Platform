@@ -1665,6 +1665,8 @@ def chat_conversation_detail(
     current_user: UserContext = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    if not is_uuid(conversation_id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found")
     user_id = _ensure_user_id(db, current_user)
     db.commit()
     payload = get_conversation_with_messages(
