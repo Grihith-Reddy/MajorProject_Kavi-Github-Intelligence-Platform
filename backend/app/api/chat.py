@@ -16,7 +16,7 @@ from app.core.access import assert_repo_access, is_uuid, upsert_user
 from app.core.audit import audit_log
 from app.core.database import get_db
 from app.core.security import UserContext, get_current_user
-from app.services.ai_service import AIService
+from app.services.ai_service import AIService, contains_no_file_claim
 from app.core.database import SessionLocal
 from app.services.agent_service import AgentUnavailable, RepoAgentTools, history_from_memory, run_agent
 from app.services.embedding_service import reciprocal_rank_fusion, semantic_search
@@ -1415,18 +1415,6 @@ def _extract_tags(raw_tags: Any) -> list[str]:
     return [text_value] if text_value else []
 
 
-def _contains_no_file_claim(text_value: str | None) -> bool:
-    lowered = str(text_value or "").lower()
-    phrases = (
-        "no files were changed",
-        "no files changed",
-        "no file changes",
-        "no file changes were listed",
-        "no code changes",
-    )
-    return any(phrase in lowered for phrase in phrases)
-
-
 def _code_intent_from_files(pr_title: str | None, pr_number: Any, files: list[dict[str, Any]]) -> str:
     paths = [
         str(item.get("file_path") or "").strip()
@@ -1793,9 +1781,9 @@ def chat_query(
         intent_text = str(entry["intent"] or "")
         derived_code_intent = _code_intent_from_files(entry.get("pr_title"), entry.get("github_pr_number"), entry_files)
         if derived_code_intent:
-            if _contains_no_file_claim(summary_text):
+            if contains_no_file_claim(summary_text):
                 summary_text = derived_code_intent
-            if _contains_no_file_claim(intent_text) or not intent_text.strip():
+            if contains_no_file_claim(intent_text) or not intent_text.strip():
                 intent_text = derived_code_intent
 
         sources.append(
@@ -1910,16 +1898,7 @@ def chat_query(
         memory_applied=bool(memory_context),
     )
 
-    conversation_payload = None
-    if conversation and str(conversation.get("id") or "").strip():
-        conversation_payload = {
-            "id": str(conversation.get("id")),
-            "repo_id": str(conversation.get("repo_id") or payload.repo_id),
-            "title": str(conversation.get("title") or "").strip() or "Conversation",
-            "status": str(conversation.get("status") or "active"),
-            "message_count": int(conversation.get("message_count") or 0),
-            "last_message_at": conversation.get("last_message_at"),
-        }
+    conversation_payload = _conversation_payload(conversation, payload.repo_id)
 
     return {
         "answer": answer,

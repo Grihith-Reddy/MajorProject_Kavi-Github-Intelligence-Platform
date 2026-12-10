@@ -170,6 +170,20 @@ def gemini_model_chain(primary: str) -> list[str]:
     return [name for name in chain if _model_exhausted_until.get(name, 0) <= now]
 
 
+def contains_no_file_claim(text_value: str | None) -> bool:
+    """True when a summary claims no files changed (a common model mistake when files did change)."""
+    lowered = str(text_value or "").lower()
+    phrases = (
+        "no files were changed",
+        "no files changed",
+        "no file changes",
+        "no files were modified",
+        "no code changes",
+        "no file changes were listed",
+    )
+    return any(phrase in lowered for phrase in phrases)
+
+
 class AIService:
     _gemini_disabled_reason: str | None = None
     _resolved_model_name: str | None = None
@@ -441,18 +455,6 @@ class AIService:
             return f"This pull request updates {file_count} files to evolve the codebase."
         return "No title provided."
 
-    def _contains_no_file_claim(self, text_value: str) -> bool:
-        lowered = str(text_value or "").lower()
-        phrases = (
-            "no files were changed",
-            "no files changed",
-            "no file changes",
-            "no files were modified",
-            "no code changes",
-            "no file changes were listed",
-        )
-        return any(phrase in lowered for phrase in phrases)
-
     def _query_prefers_code_references(self, query: str) -> bool:
         lowered = str(query or "").lower()
         signals = (
@@ -658,7 +660,7 @@ class AIService:
         return [
             item
             for item in limitations
-            if not self._contains_no_file_claim(item)
+            if not contains_no_file_claim(item)
             and not any(phrase in item.lower() for phrase in boilerplate)
         ][:6]
 
@@ -776,7 +778,7 @@ class AIService:
             existing_note = str(item.get("note") or "").strip()
             if (
                 not existing_note
-                or self._contains_no_file_claim(existing_note)
+                or contains_no_file_claim(existing_note)
                 or note_counter.get(existing_note, 0) > 1
             ):
                 item["note"] = self._file_specific_note(
@@ -988,9 +990,9 @@ class AIService:
         change_stats = self._collect_change_stats(pr_payload, file_changes)
         has_code_context = change_stats.get("file_count", 0) > 0
 
-        if has_code_context and self._contains_no_file_claim(summary):
+        if has_code_context and contains_no_file_claim(summary):
             summary = str(fallback.get("summary") or summary)
-        if has_code_context and self._contains_no_file_claim(intent):
+        if has_code_context and contains_no_file_claim(intent):
             intent = str(fallback.get("intent") or intent)
 
         if not decisions:
@@ -1073,7 +1075,7 @@ class AIService:
         limitations = self._normalize_list(parsed.get("limitations"), max_items=6, max_length=240)
         has_code_context = any(self._source_file_paths(source) for source in context_sources)
         if has_code_context:
-            if self._contains_no_file_claim(summary):
+            if contains_no_file_claim(summary):
                 summary = self._build_code_grounded_summary_from_sources(context_sources)
             if prefer_code_refs and not any(
                 str(section.get("heading") or "").strip().lower() == "code footprint" for section in sections
@@ -2125,7 +2127,7 @@ class AIService:
             title = str(source.get("pr_title") or "Untitled PR")
             intent = str(source.get("intent") or source.get("summary") or "").strip()
             file_paths = self._source_file_paths(source)
-            if (not intent or self._contains_no_file_claim(intent)) and file_paths:
+            if (not intent or contains_no_file_claim(intent)) and file_paths:
                 intent = (
                     f"This PR touches {len(file_paths)} indexed files."
                     f" Key files: {', '.join(file_paths[:3])}."
