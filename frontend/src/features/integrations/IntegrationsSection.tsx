@@ -14,6 +14,7 @@ import {
   type PersonalToken,
 } from '../../services/insightsService'
 import { getApiErrorMessage } from '../../utils/errors'
+import { formatDay } from '../../utils/format'
 import { useToast } from '../toast/toastContext'
 
 function useCopy() {
@@ -251,7 +252,7 @@ export function IntegrationsSection() {
                       <div className="int-token-meta">
                         <span className="int-token-name">{token.scope === 'guardian' ? token.repo_full_name ?? 'Guardian' : 'Editor (MCP)'}</span>
                         <span className="int-token-sub kv-num">
-                          {token.token_prefix}… · {token.last_used_at ? `used ${new Date(token.last_used_at).toLocaleDateString()}` : 'never used'}
+                          {token.token_prefix}… · {token.last_used_at ? `used ${formatDay(token.last_used_at)}` : 'never used'}
                         </span>
                       </div>
                       <button type="button" className="kv-icon-btn" onClick={() => revoke(token)} disabled={busy === token.id} aria-label="Revoke token" title="Revoke">

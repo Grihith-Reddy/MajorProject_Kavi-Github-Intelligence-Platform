@@ -8,6 +8,7 @@ import { useAsync } from '../../hooks/useAsync'
 import { useApiClient } from '../../services/apiClient'
 import { getGuardianReviews, type GuardianReview } from '../../services/insightsService'
 import { PanelError, PanelSkeleton } from './PanelStates'
+import { formatDay } from '../../utils/format'
 
 const VERDICT_META: Record<GuardianReview['verdict'], { label: string; bg: string; ink: string }> = {
   clear: { label: 'Clear', bg: 'var(--kv-sage)', ink: 'var(--kv-ok-ink)' },
@@ -63,7 +64,7 @@ export function GuardianPanel({ repoId }: { repoId: string }) {
               <button type="button" className="ins-review-head" onClick={() => setOpen(expanded ? null : review.id)} aria-expanded={expanded}>
                 <span className="ins-verdict" style={{ background: meta.bg, color: meta.ink }}>{meta.label}</span>
                 <span className="ins-review-title">Pull request #{review.pr_number}</span>
-                <span className="ins-review-meta kv-num">{review.head_sha.slice(0, 7)} · {new Date(review.created_at).toLocaleDateString()}</span>
+                <span className="ins-review-meta kv-num">{review.head_sha.slice(0, 7)} · {formatDay(review.created_at)}</span>
                 <motion.span animate={{ rotate: expanded ? 180 : 0 }} className="ins-chevron"><ChevronDown size={15} /></motion.span>
               </button>
               {!expanded && review.findings[0] && <p className="ins-review-lead">{review.findings[0].title}: {review.findings[0].detail}</p>}

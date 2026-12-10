@@ -7,6 +7,7 @@ import { useApiClient } from '../services/apiClient'
 import { getProjectEvolution } from '../services/knowledgeService'
 import cloudImg from '../assets/cloud.webp'
 import { getApiErrorMessage } from '../utils/errors'
+import { formatDay } from '../utils/format'
 import { asRepoId } from '../utils/repoId'
 
 // ─── Shared style tokens ──────────────────────────────────────────────────────
@@ -102,7 +103,7 @@ export function KnowledgeTimelinePage() {
                 { label: 'Total PRs', value: stats.total_prs ?? 0, bg: 'var(--kv-sand)' },
                 { label: 'Merged', value: stats.merged_prs ?? 0, bg: 'var(--kv-lilac)' },
                 { label: 'Contributors', value: stats.contributors ?? 0, bg: 'var(--kv-peach)' },
-                { label: 'Latest Activity', value: stats.last_pr_at ? new Date(stats.last_pr_at).toLocaleDateString() : 'N/A', bg: 'var(--kv-ice)' },
+                { label: 'Latest Activity', value: formatDay(stats.last_pr_at) || 'N/A', bg: 'var(--kv-ice)' },
               ].map(({ label, value, bg }, i) => (
                 <motion.article
                   key={label}
@@ -168,7 +169,7 @@ export function KnowledgeTimelinePage() {
                       <span style={PILL}><GitPullRequest size={11} /> PR #{item.github_pr_number ?? '?'}</span>
                       <span style={PILL}>
                         <Clock3 size={11} />
-                        {item.merged_at ? new Date(item.merged_at).toLocaleDateString() : item.created_at ? new Date(item.created_at).toLocaleDateString() : 'Unknown date'}
+                        {formatDay(item.merged_at || item.created_at) || 'Unknown date'}
                       </span>
                       {item.author_login && <span style={PILL}><Users2 size={11} /> {item.author_login}</span>}
                     </div>

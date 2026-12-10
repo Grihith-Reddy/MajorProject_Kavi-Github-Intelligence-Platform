@@ -21,7 +21,7 @@ export function plural(count: number, word: string, pluralWord = `${word}s`): st
 const toTime = (value?: string | number | null): number =>
   typeof value === 'number' ? value : value ? Date.parse(value) : NaN
 
-/** Day-level age: "today", "yesterday", "3 days ago", "2 months ago", "1.5 years ago". */
+/** Day-level age: "today", "yesterday", "3 days ago", "2 months ago", "1 year ago", "1.5 years ago". */
 export function daysAgo(value?: string | number | null): string {
   const then = toTime(value)
   if (!then || !Number.isFinite(then)) return 'unknown'
@@ -29,8 +29,10 @@ export function daysAgo(value?: string | number | null): string {
   if (days < 1) return 'today'
   if (days === 1) return 'yesterday'
   if (days < 31) return `${plural(days, 'day')} ago`
-  if (days < 365) return `${plural(Math.round(days / 30), 'month')} ago`
-  return `${(days / 365).toFixed(1)} years ago`
+  const months = Math.round(days / 30)
+  if (months < 12) return `${plural(months, 'month')} ago`
+  const years = days / 365
+  return years < 1.05 ? '1 year ago' : `${years.toFixed(1)} years ago`
 }
 
 /** Compact age for lists: "just now", "5m ago", "3h ago", "2d ago", then the date. */

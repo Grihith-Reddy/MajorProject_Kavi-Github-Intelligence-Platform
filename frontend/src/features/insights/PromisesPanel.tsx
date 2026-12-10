@@ -128,7 +128,7 @@ export function PromisesPanel({ repoId }: { repoId: string }) {
                 >
                   <div className="ins-promise-top">
                     <span className="ins-kind" style={{ background: meta.color }}>{meta.label}</span>
-                    <span className="ins-promise-age">{daysAgo(promise.made_at)}</span>
+                    <span className="ins-promise-age">{promise.made_at ? daysAgo(promise.made_at) : 'date unknown'}</span>
                   </div>
                   <p className="ins-promise-title">{promise.summary || promise.quote}</p>
                   {promise.summary && <p className="ins-promise-quote">“{promise.quote}”</p>}
