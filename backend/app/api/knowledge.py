@@ -6,6 +6,7 @@ from app.core.access import assert_repo_access
 from app.core.audit import audit_log
 from app.core.database import get_db
 from app.core.security import UserContext, get_current_user
+from app.services import repo_stats
 
 router = APIRouter(prefix="/knowledge", tags=["knowledge"])
 
@@ -157,37 +158,9 @@ def evolution(
 ):
     repo = assert_repo_access(db, repo_id, current_user.sub)
 
-    stats = db.execute(
-        text(
-            """
-            SELECT
-                COUNT(*) AS total_prs,
-                COUNT(*) FILTER (WHERE merged_at IS NOT NULL) AS merged_prs,
-                COUNT(DISTINCT author_login) FILTER (WHERE author_login IS NOT NULL) AS contributors,
-                MIN(created_at) AS first_pr_at,
-                MAX(COALESCE(merged_at, updated_at, created_at)) AS last_pr_at
-            FROM pull_requests
-            WHERE repo_id = :repo_id
-            """
-        ),
-        {"repo_id": repo_id},
-    ).mappings().first() or {}
+    stats = repo_stats.pr_stats(db, repo_id)
 
-    monthly_activity = db.execute(
-        text(
-            """
-            SELECT
-                TO_CHAR(DATE_TRUNC('month', COALESCE(merged_at, created_at)), 'YYYY-MM') AS month,
-                COUNT(*) AS pr_count,
-                COUNT(*) FILTER (WHERE merged_at IS NOT NULL) AS merged_count
-            FROM pull_requests
-            WHERE repo_id = :repo_id
-            GROUP BY month
-            ORDER BY month
-            """
-        ),
-        {"repo_id": repo_id},
-    ).mappings().all()
+    monthly_activity = repo_stats.monthly_activity(db, repo_id)
 
     milestones = db.execute(
         text(
@@ -212,33 +185,9 @@ def evolution(
         {"repo_id": repo_id},
     ).mappings().all()
 
-    top_files = db.execute(
-        text(
-            """
-            SELECT file_path, COUNT(*) AS change_count
-            FROM file_mappings
-            WHERE repo_id = :repo_id
-            GROUP BY file_path
-            ORDER BY change_count DESC
-            LIMIT 12
-            """
-        ),
-        {"repo_id": repo_id},
-    ).mappings().all()
+    top_files = repo_stats.top_files(db, repo_id, 12)
 
-    contributors = db.execute(
-        text(
-            """
-            SELECT author_login, COUNT(*) AS pr_count
-            FROM pull_requests
-            WHERE repo_id = :repo_id AND author_login IS NOT NULL
-            GROUP BY author_login
-            ORDER BY pr_count DESC
-            LIMIT 10
-            """
-        ),
-        {"repo_id": repo_id},
-    ).mappings().all()
+    contributors = repo_stats.top_contributors(db, repo_id, 10)
 
     response = {
         "repository": {

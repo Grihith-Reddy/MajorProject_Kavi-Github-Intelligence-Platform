@@ -16,6 +16,7 @@ from app.core.security import UserContext
 from app.services.ai_service import AIService
 from app.services.embedding_service import reciprocal_rank_fusion, semantic_search
 from app.services.github_service import github_for_user
+from app.services import repo_stats
 
 
 logger = logging.getLogger(__name__)
@@ -1397,48 +1398,11 @@ def _build_repo_overview_context(
     repo_meta: dict[str, Any],
     include_live_inventory: bool = True,
 ) -> dict[str, Any]:
-    stats = db.execute(
-        text(
-            """
-            SELECT
-                COUNT(*) AS total_prs,
-                COUNT(*) FILTER (WHERE merged_at IS NOT NULL) AS merged_prs,
-                COUNT(DISTINCT author_login) FILTER (WHERE author_login IS NOT NULL) AS contributors,
-                MIN(created_at) AS first_pr_at,
-                MAX(COALESCE(merged_at, updated_at, created_at)) AS last_pr_at
-            FROM pull_requests
-            WHERE repo_id = :repo_id
-            """
-        ),
-        {"repo_id": repo_id},
-    ).mappings().first() or {}
+    stats = repo_stats.pr_stats(db, repo_id)
 
-    recent_prs = db.execute(
-        text(
-            """
-            SELECT github_pr_number, title, state, author_login, merged_at, created_at, updated_at
-            FROM pull_requests
-            WHERE repo_id = :repo_id
-            ORDER BY COALESCE(merged_at, updated_at, created_at) DESC
-            LIMIT 12
-            """
-        ),
-        {"repo_id": repo_id},
-    ).mappings().all()
+    recent_prs = repo_stats.recent_prs(db, repo_id, 12)
 
-    top_files = db.execute(
-        text(
-            """
-            SELECT file_path, COUNT(*) AS change_count
-            FROM file_mappings
-            WHERE repo_id = :repo_id
-            GROUP BY file_path
-            ORDER BY change_count DESC
-            LIMIT 120
-            """
-        ),
-        {"repo_id": repo_id},
-    ).mappings().all()
+    top_files = repo_stats.top_files(db, repo_id, 120)
 
     tag_rows = db.execute(
         text(
@@ -1464,35 +1428,9 @@ def _build_repo_overview_context(
         for tag, count in tag_counts.most_common(20)
     ]
 
-    monthly_activity = db.execute(
-        text(
-            """
-            SELECT
-                TO_CHAR(DATE_TRUNC('month', COALESCE(merged_at, created_at)), 'YYYY-MM') AS month,
-                COUNT(*) AS pr_count,
-                COUNT(*) FILTER (WHERE merged_at IS NOT NULL) AS merged_count
-            FROM pull_requests
-            WHERE repo_id = :repo_id
-            GROUP BY month
-            ORDER BY month
-            """
-        ),
-        {"repo_id": repo_id},
-    ).mappings().all()
+    monthly_activity = repo_stats.monthly_activity(db, repo_id)
 
-    contributors = db.execute(
-        text(
-            """
-            SELECT author_login, COUNT(*) AS pr_count
-            FROM pull_requests
-            WHERE repo_id = :repo_id AND author_login IS NOT NULL
-            GROUP BY author_login
-            ORDER BY pr_count DESC
-            LIMIT 12
-            """
-        ),
-        {"repo_id": repo_id},
-    ).mappings().all()
+    contributors = repo_stats.top_contributors(db, repo_id, 12)
 
     file_paths = [str(row.get("file_path") or "") for row in top_files if row.get("file_path")]
     technologies = _infer_technologies(file_paths)
