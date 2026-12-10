@@ -65,6 +65,11 @@ def _safe_iso_timestamp(value: Any) -> str | None:
 
 
 def _extract_search_terms(query: str, limit: int = 10) -> list[str]:
+    """Whole-word terms for matching saved memories.
+
+    Deliberately simpler than retrieval_service._extract_search_terms, which also splits
+    CamelCase and path parts to find code; doing that here would crowd out whole-word matches.
+    """
     seen: set[str] = set()
     terms: list[str] = []
     for raw_token in _QUERY_TOKEN_RE.findall(str(query or "")):
