@@ -24,7 +24,6 @@ MAX_SUMMARY_FILE_CONTEXT = 120
 MAX_SUMMARY_PATCH_CHARS = 800
 MAX_SUMMARY_TEXT_ITEMS = 200
 MAX_SUMMARY_TEXT_CHARS = 1000
-_TAGS_STORAGE_MODE: str | None = None
 
 
 def _hash_payload(payload: dict[str, Any]) -> str:
@@ -261,103 +260,44 @@ def _upsert_knowledge_entry(
     summary: dict[str, Any],
     source_hash: str,
 ) -> str:
-    global _TAGS_STORAGE_MODE
-
-    def _detect_tags_storage_mode() -> str:
-        global _TAGS_STORAGE_MODE
-        if _TAGS_STORAGE_MODE in {"jsonb", "array"}:
-            return _TAGS_STORAGE_MODE
-
-        row = db.execute(
-            text(
-                """
-                SELECT udt_name
-                FROM information_schema.columns
-                WHERE table_name = 'knowledge_entries'
-                  AND column_name = 'tags'
-                """
-            )
-        ).mappings().first()
-        _TAGS_STORAGE_MODE = "jsonb" if str((row or {}).get("udt_name") or "").lower() == "jsonb" else "array"
-        return _TAGS_STORAGE_MODE
-
     tags = [str(tag).strip() for tag in (summary.get("tags") or []) if str(tag).strip()]
-    base_params = {
-        "repo_id": str(repo_id),
-        "pr_id": str(pr_id),
-        "summary": summary.get("summary"),
-        "intent": summary.get("intent"),
-        "decisions": json.dumps(summary.get("decisions") or []),
-        "risks": json.dumps(summary.get("risks") or []),
-        "ai_model": summary.get("model") or settings.AI_MODEL,
-        "source_data_hash": source_hash,
-    }
-
-    preferred_mode = _detect_tags_storage_mode()
-    modes_to_try = [preferred_mode, "jsonb" if preferred_mode == "array" else "array"]
-    last_error: Exception | None = None
-
-    for mode in modes_to_try:
-        if mode == "jsonb":
-            stmt = text(
-                """
-                INSERT INTO knowledge_entries (
-                    id, repo_id, pr_id, summary, intent, decisions, risks, tags,
-                    ai_model, source_data_hash
-                )
-                VALUES (
-                    gen_random_uuid(), :repo_id, :pr_id, :summary, :intent, CAST(:decisions AS jsonb), CAST(:risks AS jsonb), CAST(:tags AS jsonb),
-                    :ai_model, :source_data_hash
-                )
-                ON CONFLICT (pr_id)
-                DO UPDATE SET
-                    summary = EXCLUDED.summary,
-                    intent = EXCLUDED.intent,
-                    decisions = EXCLUDED.decisions,
-                    risks = EXCLUDED.risks,
-                    tags = EXCLUDED.tags,
-                    ai_model = EXCLUDED.ai_model,
-                    source_data_hash = EXCLUDED.source_data_hash,
-                    updated_at = NOW()
-                RETURNING id;
-                """
+    result = db.execute(
+        text(
+            """
+            INSERT INTO knowledge_entries (
+                id, repo_id, pr_id, summary, intent, decisions, risks, tags,
+                ai_model, source_data_hash
             )
-            params = {**base_params, "tags": json.dumps(tags)}
-        else:
-            stmt = text(
-                """
-                INSERT INTO knowledge_entries (
-                    id, repo_id, pr_id, summary, intent, decisions, risks, tags,
-                    ai_model, source_data_hash
-                )
-                VALUES (
-                    gen_random_uuid(), :repo_id, :pr_id, :summary, :intent, CAST(:decisions AS jsonb), CAST(:risks AS jsonb), CAST(:tags AS text[]),
-                    :ai_model, :source_data_hash
-                )
-                ON CONFLICT (pr_id)
-                DO UPDATE SET
-                    summary = EXCLUDED.summary,
-                    intent = EXCLUDED.intent,
-                    decisions = EXCLUDED.decisions,
-                    risks = EXCLUDED.risks,
-                    tags = EXCLUDED.tags,
-                    ai_model = EXCLUDED.ai_model,
-                    source_data_hash = EXCLUDED.source_data_hash,
-                    updated_at = NOW()
-                RETURNING id;
-                """
+            VALUES (
+                gen_random_uuid(), :repo_id, :pr_id, :summary, :intent, CAST(:decisions AS jsonb), CAST(:risks AS jsonb), CAST(:tags AS text[]),
+                :ai_model, :source_data_hash
             )
-            params = {**base_params, "tags": tags}
-
-        try:
-            result = db.execute(stmt, params).fetchone()
-            _TAGS_STORAGE_MODE = mode
-            return str(result[0])
-        except Exception as exc:
-            db.rollback()
-            last_error = exc
-
-    raise RuntimeError(f"Unable to upsert knowledge entry with either tags storage mode: {last_error}")
+            ON CONFLICT (pr_id)
+            DO UPDATE SET
+                summary = EXCLUDED.summary,
+                intent = EXCLUDED.intent,
+                decisions = EXCLUDED.decisions,
+                risks = EXCLUDED.risks,
+                tags = EXCLUDED.tags,
+                ai_model = EXCLUDED.ai_model,
+                source_data_hash = EXCLUDED.source_data_hash,
+                updated_at = NOW()
+            RETURNING id;
+            """
+        ),
+        {
+            "repo_id": str(repo_id),
+            "pr_id": str(pr_id),
+            "summary": summary.get("summary"),
+            "intent": summary.get("intent"),
+            "decisions": json.dumps(summary.get("decisions") or []),
+            "risks": json.dumps(summary.get("risks") or []),
+            "tags": tags,
+            "ai_model": summary.get("model") or settings.AI_MODEL,
+            "source_data_hash": source_hash,
+        },
+    ).fetchone()
+    return str(result[0])
 
 
 def _upsert_file_mappings(
