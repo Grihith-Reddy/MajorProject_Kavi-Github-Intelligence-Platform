@@ -292,12 +292,14 @@ function GraphView({ layout, selected, hovered, onHover, onSelect }: {
 
 function DetailDrawer({ pr, repoId, onClose }: { pr: ExplorerPr; repoId: string; onClose: () => void }) {
   const closeRef = useRef<HTMLButtonElement>(null)
-  // Move focus into the drawer when it opens, and give it back to the row that opened it on close.
+  const openerRef = useRef<HTMLElement | null>(null)
+  // Move focus into the drawer each time a PR is opened (another row can be clicked while it is
+  // open), and give focus back to the row that opened the last one when the drawer closes.
   useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null
+    openerRef.current = document.activeElement as HTMLElement | null
     closeRef.current?.focus()
-    return () => opener?.focus?.()
-  }, [])
+  }, [pr.github_pr_number])
+  useEffect(() => () => openerRef.current?.focus?.(), [])
   const url = safeExternalUrl(pr.url)
   const reviewers = (pr.participants ?? []).filter((p) => p.role !== 'author')
   const opened = parse(pr.created_at)
