@@ -219,6 +219,12 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         return response
 
     def _request_key(self, request: Request) -> str:
-        client_host = request.client.host if request.client else "unknown"
+        # uvicorn runs with --forwarded-allow-ips='*' behind Render, so request.client comes from the
+        # FIRST X-Forwarded-For entry, which the caller can write. The LAST entry is the address
+        # Render's proxy saw, so key on that.
+        # shortcut: assumes exactly one trusted proxy hop (Render); revisit if a CDN is put in front.
+        forwarded = request.headers.get("x-forwarded-for", "")
+        hops = [hop.strip() for hop in forwarded.split(",") if hop.strip()]
+        client_host = hops[-1] if hops else (request.client.host if request.client else "unknown")
         client_hash = hashlib.sha256(client_host.encode()).hexdigest()
         return f"ip:{client_hash}"

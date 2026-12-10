@@ -176,6 +176,29 @@ class AuthenticationAndOutboundSecretTests(unittest.TestCase):
             middleware._request_key(request_for("token-b")),
         )
 
+    def test_rate_limit_ignores_spoofed_forwarded_for(self):
+        from fastapi import Request
+
+        from app.core.middleware import RateLimitMiddleware
+
+        def request_from(forwarded: str):
+            return Request({
+                "type": "http", "method": "GET", "path": "/api/chat/stream", "query_string": b"",
+                "headers": [(b"x-forwarded-for", forwarded.encode())],
+                "client": ("10.0.0.1", 1234), "server": ("testserver", 80), "scheme": "http",
+            })
+
+        middleware = object.__new__(RateLimitMiddleware)
+        # The caller rotates the first entry; the proxy-added last entry stays the same.
+        self.assertEqual(
+            middleware._request_key(request_from("1.1.1.1, 203.0.113.7")),
+            middleware._request_key(request_from("9.9.9.9, 203.0.113.7")),
+        )
+        self.assertNotEqual(
+            middleware._request_key(request_from("203.0.113.7")),
+            middleware._request_key(request_from("203.0.113.8")),
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
