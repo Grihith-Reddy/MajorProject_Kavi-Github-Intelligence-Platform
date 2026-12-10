@@ -13,6 +13,7 @@ import {
   ScanLine,
   Search,
 } from 'lucide-react'
+import { safeExternalUrl } from '../utils/safeUrl'
 
 import cloudImg from '../assets/cloud.webp'
 import { CodeLens } from '../features/whylens/CodeLens'
@@ -395,8 +396,8 @@ export function WhyLensPage() {
                       <button type="button" className="kv-btn kv-btn-dark kv-btn-sm" onClick={askAboutSelection}>
                         <MessageSquareText size={14} /> Ask KAVI about these lines
                       </button>
-                      {(activePr?.url ?? activeSegment.pr_url) && (
-                        <a className="kv-btn kv-btn-soft kv-btn-sm" href={(activePr?.url ?? activeSegment.pr_url) as string} target="_blank" rel="noreferrer">
+                      {safeExternalUrl(activePr?.url ?? activeSegment.pr_url) && (
+                        <a className="kv-btn kv-btn-soft kv-btn-sm" href={safeExternalUrl(activePr?.url ?? activeSegment.pr_url)} target="_blank" rel="noreferrer">
                           Open PR <ArrowUpRight size={14} />
                         </a>
                       )}

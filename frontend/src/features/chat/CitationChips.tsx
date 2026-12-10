@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Link } from 'react-router-dom'
 import { ArrowUpRight, FileCode2, GitPullRequest, ScanLine } from 'lucide-react'
+import { safeExternalUrl } from '../../utils/safeUrl'
 
 export interface PrInfo {
   url?: string
@@ -85,8 +86,8 @@ export function PrChip({ number, info }: { number: number; info?: PrInfo }) {
     <HoverPreview
       card={card}
       trigger={(handlers) =>
-        info?.url ? (
-          <a className="kv-chip" href={info.url} target="_blank" rel="noreferrer" {...handlers}>{body}</a>
+        safeExternalUrl(info?.url) ? (
+          <a className="kv-chip" href={safeExternalUrl(info?.url)} target="_blank" rel="noreferrer" {...handlers}>{body}</a>
         ) : (
           <span className="kv-chip" tabIndex={card ? 0 : undefined} {...handlers}>{body}</span>
         )

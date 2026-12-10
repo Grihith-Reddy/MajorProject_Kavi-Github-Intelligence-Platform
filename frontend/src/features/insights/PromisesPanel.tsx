@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowUpRight, Check, GitPullRequest, RotateCcw, X } from 'lucide-react'
+import { safeExternalUrl } from '../../utils/safeUrl'
 
 import { useAsync } from '../../hooks/useAsync'
 import { useApiClient } from '../../services/apiClient'
@@ -144,7 +145,7 @@ export function PromisesPanel({ repoId }: { repoId: string }) {
                   <div className="ins-promise-foot">
                     <span className="ins-promise-meta">
                       {promise.pr_url ? (
-                        <a className="kv-chip" href={promise.pr_url} target="_blank" rel="noreferrer"><GitPullRequest size={11} /> PR #{promise.github_pr_number}</a>
+                        <a className="kv-chip" href={safeExternalUrl(promise.pr_url)} target="_blank" rel="noreferrer"><GitPullRequest size={11} /> PR #{promise.github_pr_number}</a>
                       ) : (
                         <span className="kv-chip"><GitPullRequest size={11} /> PR #{promise.github_pr_number}</span>
                       )}
@@ -167,7 +168,7 @@ export function PromisesPanel({ repoId }: { repoId: string }) {
                       <span>
                         Kept in{' '}
                         {promise.resolved_pr_url ? (
-                          <a href={promise.resolved_pr_url} target="_blank" rel="noreferrer">PR #{promise.resolved_pr_number} <ArrowUpRight size={11} /></a>
+                          <a href={safeExternalUrl(promise.resolved_pr_url)} target="_blank" rel="noreferrer">PR #{promise.resolved_pr_number} <ArrowUpRight size={11} /></a>
                         ) : (
                           `PR #${promise.resolved_pr_number}`
                         )}
