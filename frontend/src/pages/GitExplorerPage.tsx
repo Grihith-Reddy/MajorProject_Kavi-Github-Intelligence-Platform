@@ -76,6 +76,8 @@ export function GitExplorerView({ repoId, data, error, loading }: {
   }, [allPrs, query, status])
   const compact = useNarrowScreen()
   const layout = useMemo(() => layoutGraph(filtered, mainBranch, compact ? COMPACT : ROOMY), [filtered, mainBranch, compact])
+  // A row that filtering removed never fires mouseleave: ignore a hover on a PR no longer shown.
+  const shownHovered = hovered !== null && filtered.some((pr) => pr.github_pr_number === hovered) ? hovered : null
   const branches = useMemo(() => summariseBranches(allPrs), [allPrs])
   const people = useMemo(() => summarisePeople(allPrs), [allPrs])
   const months = useMemo(() => monthlyActivity(allPrs), [allPrs])
@@ -175,7 +177,7 @@ export function GitExplorerView({ repoId, data, error, loading }: {
                 </div>
                 <Legend mainBranch={mainBranch} />
                 {filtered.length ? (
-                  <GraphView layout={layout} selected={selected} hovered={hovered} onHover={setHovered} onSelect={setSelected} />
+                  <GraphView layout={layout} selected={selected} hovered={shownHovered} onHover={setHovered} onSelect={setSelected} />
                 ) : (
                   <p className="gx-muted gx-pad">No pull requests match these filters.</p>
                 )}

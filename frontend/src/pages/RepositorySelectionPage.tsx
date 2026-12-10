@@ -186,7 +186,7 @@ export function RepositorySelectionPage() {
               : `${repo.full_name} is already up to date. Nothing changed since the last sync.`
           )
         } else {
-          setTimeout(() => navigate(`/chat?repoId=${syncedRepoId}`), 450)
+          setTimeout(() => { if (!pollAbortRef.current) navigate(`/chat?repoId=${syncedRepoId}`) }, 450) // not after leaving the page
         }
       } else if (totalPrs === 0) {
         setSyncNotice(

@@ -38,7 +38,7 @@ export function ConversationHistory({
   useEffect(() => {
     let active = true
     listConversations(api, repoId)
-      .then((rows) => { if (active) setConversations(rows) })
+      .then((rows) => { if (active) { setConversations(rows); setError(false) } })
       .catch(() => { if (active) setError(true) })
     return () => { active = false }
   }, [api, repoId])
