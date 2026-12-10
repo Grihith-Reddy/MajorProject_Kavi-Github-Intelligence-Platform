@@ -341,8 +341,9 @@ export function ChatPage() {
   const openRequestRef = useRef(0)
   const openConversation = useCallback(async (conversationId: string) => {
     // A running answer belongs to the conversation being left: stop it so its final event
-    // cannot rename the conversation that is opened next.
-    streamAbortRef.current?.abort()
+    // cannot rename the conversation that is opened next. stopAnswer also closes its live bubble,
+    // which stays on screen if opening the other conversation fails.
+    stopAnswer()
     const requestId = ++openRequestRef.current
     try {
       const { messages: rows } = await getConversation(api, conversationId)
@@ -378,7 +379,7 @@ export function ChatPage() {
       if (requestId !== openRequestRef.current) return
       toast.error("Couldn't open that conversation", { description: getApiErrorMessage(error, 'Please try again.') })
     }
-  }, [api, welcomeName, scrollToLatestMessage, toast])
+  }, [api, welcomeName, scrollToLatestMessage, stopAnswer, toast])
 
   if (!repoId) {
     return (
