@@ -446,6 +446,33 @@ def _is_text_file_path(file_path: str) -> bool:
     return extension in _TEXT_FILE_EXTENSIONS
 
 
+def _symbol_score(
+    symbols: list[str], lowered_path: str, base_name: str, stem: str, weights: tuple[int, int, int, int, int]
+) -> int:
+    """Score a file path against code symbols named in the question; weights run from exact stem match down."""
+    exact_stem, exact_name, in_stem, in_path, stem_in_symbol = weights
+    score = 0
+    for symbol in symbols:
+        if symbol == stem:
+            score += exact_stem
+        elif symbol == base_name:
+            score += exact_name
+        elif symbol in stem:
+            score += in_stem
+        elif symbol in lowered_path:
+            score += in_path
+        elif stem in symbol and len(stem) > 5:
+            score += stem_in_symbol
+    return score
+
+
+def _test_file_bonus(hints: list[str], lowered_path: str, base_name: str, bonus: int) -> int:
+    """Questions about tests favour test files."""
+    if any("test" in hint for hint in hints) and ("/test/" in lowered_path or "test" in base_name):
+        return bonus
+    return 0
+
+
 def _find_candidate_file_paths(
     db: Session,
     repo_id: str,
@@ -491,18 +518,7 @@ def _find_candidate_file_paths(
         lowered_path = file_path.lower()
         base_name = lowered_path.split("/")[-1]
         base_stem = base_name.rsplit(".", 1)[0] if "." in base_name else base_name
-        score = 0
-        for symbol in symbol_hints:
-            if symbol == base_stem:
-                score += 220
-            elif symbol == base_name:
-                score += 200
-            elif symbol in base_stem:
-                score += 145
-            elif symbol in lowered_path:
-                score += 90
-            elif base_stem in symbol and len(base_stem) > 5:
-                score += 60
+        score = _symbol_score(symbol_hints, lowered_path, base_name, base_stem, (220, 200, 145, 90, 60))
         for term in lowered_terms:
             if term == lowered_path or term == base_name:
                 score += 16
@@ -514,9 +530,7 @@ def _find_candidate_file_paths(
                 score += 8
             elif term in lowered_path:
                 score += 4
-        if any("test" in hint for hint in symbol_hints + lowered_terms):
-            if "/test/" in lowered_path or "test" in base_name:
-                score += 24
+        score += _test_file_bonus(symbol_hints + lowered_terms, lowered_path, base_name, 24)
         score += min(int(row.get("reference_count") or 0), 12)
         scored.append((score, int(row.get("reference_count") or 0), file_path))
 
@@ -547,18 +561,7 @@ def _rank_tree_paths_for_query(
         base_name = lowered_path.split("/")[-1]
         stem = base_name.rsplit(".", 1)[0] if "." in base_name else base_name
 
-        score = 0
-        for symbol in symbol_hints:
-            if symbol == stem:
-                score += 260
-            elif symbol == base_name:
-                score += 220
-            elif symbol in stem:
-                score += 175
-            elif symbol in lowered_path:
-                score += 105
-            elif stem in symbol and len(stem) > 5:
-                score += 70
+        score = _symbol_score(symbol_hints, lowered_path, base_name, stem, (260, 220, 175, 105, 70))
         for term in lowered_terms:
             if term == lowered_path:
                 score += 40
@@ -572,9 +575,7 @@ def _rank_tree_paths_for_query(
                 score += 10
             elif term in lowered_path:
                 score += 5
-        if any("test" in hint for hint in symbol_hints + lowered_terms):
-            if "/test/" in lowered_path or "test" in base_name:
-                score += 28
+        score += _test_file_bonus(symbol_hints + lowered_terms, lowered_path, base_name, 28)
 
         if score <= 0:
             continue
