@@ -2,7 +2,7 @@ import queue
 import threading
 import unittest
 
-from app.api.chat import _cancellable_emit, _StreamCancelled
+from app.api.chat import _cancellable_emit, _close_after, _StreamCancelled
 from app.services.agent_service import run_agent
 
 
@@ -30,6 +30,21 @@ class StreamCancelTests(unittest.TestCase):
         with patch("app.services.agent_service._stream_gemini", return_value=iter([chunk])):
             with self.assertRaises(_StreamCancelled):
                 run_agent("q", tools=object(), history=[], memory_note=None, emit=_cancellable_emit(queue.Queue(), cancelled))
+
+    def test_close_after_waits_for_the_agent_then_closes(self):
+        from unittest.mock import MagicMock
+
+        release = threading.Event()
+        agent = threading.Thread(target=release.wait, daemon=True)
+        agent.start()
+        session = MagicMock()
+        closer = threading.Thread(target=_close_after, args=(agent, session), daemon=True)
+        closer.start()
+        closer.join(timeout=0.2)
+        session.close.assert_not_called()  # still waiting on the agent, off the caller's thread
+        release.set()
+        closer.join(timeout=5)
+        session.close.assert_called_once()
 
 
 if __name__ == "__main__":

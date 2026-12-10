@@ -416,6 +416,12 @@ def _conversation_payload(conversation: dict[str, Any] | None, repo_id: str) -> 
     }
 
 
+def _close_after(thread: threading.Thread, session) -> None:
+    """Close the stream's DB session once the agent thread has stopped (or after 30s)."""
+    thread.join(timeout=30)
+    session.close()
+
+
 class _StreamCancelled(Exception):
     """Raised inside the agent thread when the browser has gone away."""
 
@@ -605,10 +611,13 @@ def chat_stream(
         finally:
             # The browser may have disconnected mid-answer: stop the agent (no more Gemini calls)
             # and let it finish with the session before the session is closed under it.
+            # Starlette does not close this generator itself, so this block can run on the event-loop
+            # thread: never wait there. If the agent is still mid-call, a helper thread waits for it.
             cancelled.set()
             if thread is not None and thread.is_alive():
-                thread.join(timeout=30)
-            session.close()
+                threading.Thread(target=_close_after, args=(thread, session), daemon=True).start()
+            else:
+                session.close()
 
     return StreamingResponse(
         generate(),
