@@ -19,6 +19,12 @@ class _Result:
     def fetchone(self):
         return ("user-id",)
 
+    def mappings(self):
+        return self
+
+    def one(self):
+        return {"id": "user-id"}
+
 
 class _ConnectDatabase:
     def __init__(self):

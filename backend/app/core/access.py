@@ -18,6 +18,27 @@ def is_uuid(value: str | None) -> bool:
     return bool(value) and bool(_UUID_RE.fullmatch(value))
 
 
+def upsert_user(db: Session, current_user) -> dict:
+    """Create or refresh the KAVI user for a signed-in Firebase user. The caller commits."""
+    return dict(
+        db.execute(
+            text(
+                """
+                INSERT INTO users (id, auth0_sub, email, name)
+                VALUES (gen_random_uuid(), :auth0_sub, :email, :name)
+                ON CONFLICT (auth0_sub)
+                DO UPDATE SET
+                    email = EXCLUDED.email,
+                    name = EXCLUDED.name,
+                    updated_at = NOW()
+                RETURNING id, auth0_sub, email, name, created_at, updated_at
+                """
+            ),
+            {"auth0_sub": current_user.sub, "email": current_user.email, "name": current_user.name},
+        ).mappings().one()
+    )
+
+
 def require_user_id(db: Session, auth0_sub: str) -> str:
     result = db.execute(
         text("SELECT id FROM users WHERE auth0_sub = :auth0_sub"),

@@ -4,7 +4,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 from urllib.parse import urlencode
 
-from app.core.access import require_github_account
+from app.core.access import require_github_account, upsert_user
 from app.core.audit import audit_log
 from app.core.database import get_db
 from app.core.security import (
@@ -22,27 +22,9 @@ router = APIRouter(prefix="/github", tags=["github"])
 
 
 def _upsert_user_id(db: Session, current_user: UserContext) -> str:
-    result = db.execute(
-        text(
-            """
-            INSERT INTO users (id, auth0_sub, email, name)
-            VALUES (gen_random_uuid(), :auth0_sub, :email, :name)
-            ON CONFLICT (auth0_sub)
-            DO UPDATE SET
-                email = EXCLUDED.email,
-                name = EXCLUDED.name,
-                updated_at = NOW()
-            RETURNING id
-            """
-        ),
-        {
-            "auth0_sub": current_user.sub,
-            "email": current_user.email,
-            "name": current_user.name,
-        },
-    ).fetchone()
+    user_id = str(upsert_user(db, current_user)["id"])
     db.commit()
-    return str(result[0])
+    return user_id
 
 
 @router.get("/connect-url")

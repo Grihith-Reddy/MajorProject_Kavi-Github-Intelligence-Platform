@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.core.access import assert_repo_access, is_uuid, require_github_account, require_user_id
+from app.core.access import assert_repo_access, is_uuid, require_github_account, require_user_id, upsert_user
 from app.core.audit import audit_log
 from app.core.database import get_db
 from app.core.security import UserContext, decrypt_token, get_current_user
@@ -136,26 +136,7 @@ class ChatQuery(BaseModel):
 
 
 def _ensure_user_id(db: Session, current_user: UserContext) -> str:
-    result = db.execute(
-        text(
-            """
-            INSERT INTO users (id, auth0_sub, email, name)
-            VALUES (gen_random_uuid(), :auth0_sub, :email, :name)
-            ON CONFLICT (auth0_sub)
-            DO UPDATE SET
-                email = EXCLUDED.email,
-                name = EXCLUDED.name,
-                updated_at = NOW()
-            RETURNING id
-            """
-        ),
-        {
-            "auth0_sub": current_user.sub,
-            "email": current_user.email,
-            "name": current_user.name,
-        },
-    ).fetchone()
-    return str(result[0])
+    return str(upsert_user(db, current_user)["id"])
 
 
 def _resolve_mode(query: str, mode: str | None) -> str:
