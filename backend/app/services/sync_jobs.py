@@ -15,6 +15,8 @@ def enqueue_sync_job(
     repo_full_name: str,
     full_resync: bool = False,
 ) -> dict[str, Any]:
+    # A job left 'running' by a restarted server would otherwise block this repository forever.
+    recycle_stale_jobs(db)
     existing = db.execute(
         text(
             """
@@ -110,12 +112,14 @@ def recycle_stale_jobs(db: Session) -> int:
             """
             UPDATE sync_jobs
             SET
-                status = 'queued',
+                status = CASE WHEN attempt_count >= max_attempts THEN 'failed' ELSE 'queued' END,
                 available_at = NOW(),
+                finished_at = CASE WHEN attempt_count >= max_attempts THEN NOW() ELSE finished_at END,
                 updated_at = NOW(),
-                last_error = COALESCE(last_error, 'Worker recycled a stale running job')
+                last_error = COALESCE(last_error, 'Sync stopped before finishing (server restarted?)')
             WHERE status = 'running'
-              AND started_at < NOW() - make_interval(secs => :stale_after_seconds)
+              -- updated_at is the heartbeat: progress writes keep it fresh while a long sync is alive
+              AND updated_at < NOW() - make_interval(secs => :stale_after_seconds)
             """
         ),
         {"stale_after_seconds": settings.SYNC_JOB_STALE_AFTER_SECONDS},
