@@ -71,15 +71,24 @@ function FilePicker({ repoId, onPick }: { repoId: string; onPick: (path: string)
             if (event.key === 'ArrowDown') { event.preventDefault(); setHighlight((h) => Math.min(h + 1, matches.length - 1)) }
             if (event.key === 'ArrowUp') { event.preventDefault(); setHighlight((h) => Math.max(h - 1, 0)) }
             if (event.key === 'Enter' && matches[highlight]) pick(matches[highlight].path)
+            if (event.key === 'Escape') setOpen(false)
           }}
           placeholder={loading ? 'Loading files…' : error ? 'File list unavailable' : 'Open a file…'}
           aria-label="Search repository files"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-controls="wl-file-results"
+          aria-expanded={open && matches.length > 0}
+          aria-activedescendant={open && matches[highlight] ? `wl-file-${highlight}` : undefined}
           disabled={Boolean(error)}
         />
       </div>
       <AnimatePresence>
         {open && matches.length > 0 && (
           <motion.ul
+            id="wl-file-results"
+            role="listbox"
+            aria-label="Matching files"
             className="wl-results"
             initial={{ opacity: 0, y: -6, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -90,9 +99,13 @@ function FilePicker({ repoId, onPick }: { repoId: string; onPick: (path: string)
               const parts = file.path.split('/')
               const name = parts.pop()
               return (
-                <li key={file.path}>
+                <li key={file.path} role="presentation">
                   <button
                     type="button"
+                    id={`wl-file-${index}`}
+                    role="option"
+                    aria-selected={index === highlight}
+                    tabIndex={-1}
                     className={index === highlight ? 'is-active' : ''}
                     onMouseDown={(event) => { event.preventDefault(); pick(file.path) }}
                     onMouseEnter={() => setHighlight(index)}
@@ -290,12 +303,14 @@ export function WhyLensPage() {
             <aside className="wl-side">
               <div className="wl-card">
                 <p className="kv-eyebrow">Who shaped this file</p>
-                <div className="wl-composition" role="img" aria-label="Share of lines by pull request">
+                <div className="wl-composition" role="group" aria-label="Share of lines by pull request">
                   {data.prs.filter((pr) => pr.line_count > 0).map((pr) => (
                     <motion.button
                       key={pr.pr_number}
                       type="button"
                       title={`PR #${pr.pr_number}: ${pr.line_count} lines`}
+                      aria-label={`PR #${pr.pr_number}: ${pr.line_count} lines`}
+                      aria-pressed={activePr?.pr_number === pr.pr_number}
                       onClick={() => selectPr(pr.pr_number)}
                       initial={{ flexGrow: 0 }}
                       animate={{ flexGrow: pr.line_count }}
@@ -305,7 +320,7 @@ export function WhyLensPage() {
                     />
                   ))}
                   {commitOnlyLines > 0 && (
-                    <motion.span initial={{ flexGrow: 0 }} animate={{ flexGrow: commitOnlyLines }} style={{ background: '#C9CDD1', flexBasis: 0 }} />
+                    <motion.span aria-hidden initial={{ flexGrow: 0 }} animate={{ flexGrow: commitOnlyLines }} style={{ background: '#C9CDD1', flexBasis: 0 }} />
                   )}
                 </div>
                 <ul className="wl-legend">

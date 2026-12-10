@@ -193,3 +193,5 @@
 .ins-filter:hover:not(.is-active) { border-color: var(--kv-line-strong); color: var(--kv-ink); }
 .ins-review-head:hover .ins-review-title { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--kv-line-strong); }
 @media (prefers-reduced-motion: reduce) { .ins-promise:hover, .ins-review:hover, .ins-trust-card:hover, .ins-case:hover { transform: none; } }
+.ins-map-node:focus { outline: none; }
+.ins-map-node:focus-visible { outline: 2px solid var(--kv-sky-1); outline-offset: 3px; border-radius: 9999px; }

@@ -104,8 +104,17 @@ export function KnowledgeMapPanel({ repoId }: { repoId: string }) {
                 transition={{ type: 'spring', stiffness: 220, damping: 22, delay: Math.min(index, 20) * 0.02 }}
                 style={{ transformOrigin: `${p.x}px ${p.y}px`, cursor: 'pointer' }}
                 onMouseEnter={() => setHovered(module.id)}
+                onFocus={() => setHovered(module.id)}
                 onClick={() => setSelected((current) => (current === module.id ? null : module.id))}
+                onKeyDown={(event) => {
+                  if (event.key !== 'Enter' && event.key !== ' ') return
+                  event.preventDefault()
+                  setSelected((current) => (current === module.id ? null : module.id))
+                }}
                 role="button"
+                tabIndex={0}
+                aria-pressed={selected === module.id}
+                className="ins-map-node"
                 aria-label={`${module.path}: ${module.pr_count} pull requests, ${meta.label}`}
               >
                 <circle cx={p.x} cy={p.y} r={r + (isFocus ? 5 : 0)} fill={meta.fill} stroke={meta.ring} strokeWidth={isFocus ? 2.5 : 1.5} style={{ transition: 'r 0.25s cubic-bezier(0.34,1.56,0.64,1)' }} />

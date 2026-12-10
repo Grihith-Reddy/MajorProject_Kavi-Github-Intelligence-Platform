@@ -140,9 +140,9 @@ export function GitExplorerView({ repoId, data, error, loading }: {
             })}
           </section>
 
-          <div className="gx-tabs" role="tablist" aria-label="Git Explorer views">
+          <div className="gx-tabs" role="group" aria-label="Git Explorer views">
             {(['graph', 'branches', 'people', 'activity'] as Tab[]).map((id) => (
-              <button key={id} type="button" role="tab" aria-selected={tab === id} className={`gx-tab${tab === id ? ' is-active' : ''}`} onClick={() => setTab(id)}>
+              <button key={id} type="button" aria-pressed={tab === id} className={`gx-tab${tab === id ? ' is-active' : ''}`} onClick={() => setTab(id)}>
                 {id === 'graph' ? 'Graph' : id === 'branches' ? 'Branches' : id === 'people' ? 'People' : 'Activity'}
               </button>
             ))}
@@ -292,7 +292,12 @@ function GraphView({ layout, selected, hovered, onHover, onSelect }: {
 
 function DetailDrawer({ pr, repoId, onClose }: { pr: ExplorerPr; repoId: string; onClose: () => void }) {
   const closeRef = useRef<HTMLButtonElement>(null)
-  useEffect(() => { closeRef.current?.focus() }, [pr.github_pr_number])
+  // Move focus into the drawer when it opens, and give it back to the row that opened it on close.
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null
+    closeRef.current?.focus()
+    return () => opener?.focus?.()
+  }, [])
   const url = safeExternalUrl(pr.url)
   const reviewers = (pr.participants ?? []).filter((p) => p.role !== 'author')
   const opened = parse(pr.created_at)

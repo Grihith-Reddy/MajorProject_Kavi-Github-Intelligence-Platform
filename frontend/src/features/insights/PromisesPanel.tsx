@@ -100,11 +100,11 @@ export function PromisesPanel({ repoId }: { repoId: string }) {
       </aside>
 
       <section className="ins-main">
-        <div className="ins-filters" role="tablist" aria-label="Filter promises">
+        <div className="ins-filters" role="group" aria-label="Filter promises">
           {FILTERS.map((item) => {
             const count = item.id === 'all' ? stats.total : stats[item.id]
             return (
-              <button key={item.id} type="button" role="tab" aria-selected={filter === item.id} className={`ins-filter${filter === item.id ? ' is-active' : ''}`} onClick={() => setFilter(item.id)}>
+              <button key={item.id} type="button" aria-pressed={filter === item.id} className={`ins-filter${filter === item.id ? ' is-active' : ''}`} onClick={() => setFilter(item.id)}>
                 {item.label} <span className="kv-num">{count}</span>
               </button>
             )
