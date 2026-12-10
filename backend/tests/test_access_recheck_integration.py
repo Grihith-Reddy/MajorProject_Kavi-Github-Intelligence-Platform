@@ -45,6 +45,11 @@ class AccessRecheckTests(unittest.TestCase):
             response = self.client.get(f"/api/knowledge/repositories/{self.repo_id}/git-explorer")
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(self._access_rows(), 1)
+        retry_soon = self.session.execute(
+            text("SELECT updated_at BETWEEN NOW() - INTERVAL '24 hours' AND NOW() - INTERVAL '22 hours' FROM repository_access WHERE repository_id = :r"),
+            {"r": self.repo_id},
+        ).scalar()
+        self.assertTrue(retry_soon)  # next re-check in about an hour, not on every request
 
     def test_access_is_kept_and_refreshed_when_github_still_shows_it(self):
         self._age_access()

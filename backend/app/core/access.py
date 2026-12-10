@@ -125,7 +125,14 @@ def _recheck_access_on_github(db: Session, access_id: str, full_name: str, token
             db.execute(text("DELETE FROM repository_access WHERE id = :id"), {"id": access_id})
             db.commit()
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Repository not found") from exc
-        return  # GitHub unavailable or the token needs reconnecting: keep access and check next time
+        # GitHub unavailable, rate limited or the token needs reconnecting: keep access, and try
+        # again in about an hour instead of calling GitHub on every request meanwhile.
+        db.execute(
+            text("UPDATE repository_access SET updated_at = NOW() - :wait WHERE id = :id"),
+            {"id": access_id, "wait": ACCESS_RECHECK_AFTER - timedelta(hours=1)},
+        )
+        db.commit()
+        return
     db.execute(text("UPDATE repository_access SET updated_at = NOW() WHERE id = :id"), {"id": access_id})
     db.commit()
 
