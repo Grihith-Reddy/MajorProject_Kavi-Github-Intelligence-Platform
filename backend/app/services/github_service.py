@@ -40,6 +40,15 @@ def _response_excerpt(response: requests.Response, max_chars: int = 400) -> str:
     return " ".join(raw.split())[:max_chars]
 
 
+GITHUB_RECONNECT_DETAIL = "Your GitHub connection has expired or was revoked. Reconnect GitHub in Settings."
+
+
+def _upstream_status(code: int) -> int:
+    """GitHub's 401 means our GitHub token is bad, not the user's KAVI session. Answer 409 so the app
+    asks to reconnect GitHub instead of signing the user out (the client treats 401 as a lost session)."""
+    return status.HTTP_409_CONFLICT if code == 401 else code
+
+
 def _github_unavailable(retry_state: Any) -> None:
     """After the last retry, answer 503 with a plain message instead of tenacity's bare RetryError."""
     raise HTTPException(
@@ -111,7 +120,7 @@ class GitHubService:
                 },
             )
             if response.status_code == 401:
-                detail = "GitHub authentication failed"
+                detail = GITHUB_RECONNECT_DETAIL
             elif response.status_code == 403:
                 detail = "GitHub request forbidden"
             elif response.status_code == 404:
@@ -119,7 +128,7 @@ class GitHubService:
             else:
                 detail = "GitHub API request failed"
             raise HTTPException(
-                status_code=response.status_code,
+                status_code=_upstream_status(response.status_code),
                 detail=detail,
             )
 
@@ -439,7 +448,7 @@ def exchange_code_for_token(code: str, code_verifier: str) -> dict[str, Any]:
             },
         )
         raise HTTPException(
-            status_code=response.status_code,
+            status_code=_upstream_status(response.status_code),
             detail="GitHub OAuth exchange failed",
         )
 
@@ -481,7 +490,7 @@ def get_authenticated_user(token: str) -> dict[str, Any]:
             },
         )
         raise HTTPException(
-            status_code=response.status_code,
+            status_code=_upstream_status(response.status_code),
             detail="GitHub user lookup failed",
         )
 
