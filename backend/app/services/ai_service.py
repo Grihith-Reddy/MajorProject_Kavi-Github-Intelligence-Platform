@@ -200,16 +200,8 @@ class AIService(GeminiClient):
             answer = self._format_structured_answer(structured)
             return {"answer": answer, "structured": structured}
         except Exception as exc:
-            if general_query and self.can_use_gemini():
-                try:
-                    structured = self._gemini_general_chat_structured(query)
-                    answer = self._format_structured_answer(structured)
-                    return {"answer": answer, "structured": structured}
-                except Exception as general_exc:
-                    logger.warning(
-                        "Gemini general fallback chat failed after structured failure (%s)",
-                        type(general_exc).__name__,
-                    )
+            # No second Gemini attempt here: it shares the model chain and quota that just failed,
+            # and the rule-based answer below is built from the same repository evidence.
             logger.warning(
                 "Gemini structured chat failed; using fallback response (%s)",
                 type(exc).__name__,

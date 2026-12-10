@@ -241,5 +241,17 @@ class AISummaryTests(unittest.TestCase):
             self.assertEqual(self.service.summarize_pr(self.payload)["model"], settings.AI_MODEL)
 
 
+    def test_failed_repo_answer_goes_straight_to_the_rule_based_answer(self):
+        from unittest.mock import patch
+
+        service = AIService()
+        sources = [{"pr_number": 1, "title": "Add login", "summary": "Adds login", "intent": "", "files": []}]
+        with patch.object(AIService, "can_use_gemini", return_value=True), patch.object(
+            AIService, "_gemini_chat_structured", side_effect=RuntimeError("quota")
+        ), patch.object(AIService, "_gemini_general_chat_structured") as general:
+            payload = service.generate_chat_payload("how does it work", sources, None, None)
+        general.assert_not_called()
+        self.assertTrue(payload["answer"])
+
 if __name__ == "__main__":
     unittest.main()
