@@ -1,6 +1,5 @@
 import type { Config } from 'tailwindcss'
 import forms from '@tailwindcss/forms'
-import containerQueries from '@tailwindcss/container-queries'
 
 export default {
   darkMode: 'class',
@@ -12,13 +11,7 @@ export default {
         sans: ['"Geist Variable"', 'sans-serif'],
         mono: ['"JetBrains Mono"', 'monospace'],
       },
-      boxShadow: {
-        soft: '0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05)',
-      },
     },
   },
-  plugins: [
-    forms,
-    containerQueries
-  ]
+  plugins: [forms],
 } satisfies Config
