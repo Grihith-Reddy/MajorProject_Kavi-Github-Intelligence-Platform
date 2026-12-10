@@ -98,7 +98,7 @@ def process_one_job() -> bool:
         return True
     except Exception:
         logger.exception("Sync worker loop failed")
-        return True
+        return False  # back off: a failing database must not be polled in a tight loop
     finally:
         db.close()
 
