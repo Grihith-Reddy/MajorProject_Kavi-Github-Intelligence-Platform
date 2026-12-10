@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 export function useAsync<T>(asyncFn: () => Promise<T>, deps: unknown[] = []) {
   const [data, setData] = useState<T | null>(null)

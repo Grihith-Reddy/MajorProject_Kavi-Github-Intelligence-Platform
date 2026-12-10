@@ -1,4 +1,4 @@
-﻿# KAVI API Contracts
+# KAVI API Contracts
 
 Base URL: `/api`
 

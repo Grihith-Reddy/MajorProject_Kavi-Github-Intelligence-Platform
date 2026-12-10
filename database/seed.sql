@@ -1,4 +1,4 @@
-﻿-- Seed data for development/testing
+-- Seed data for development/testing
 -- Add users and repositories only if needed for local dev.
 
 -- Example:
