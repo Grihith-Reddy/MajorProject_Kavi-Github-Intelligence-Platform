@@ -320,7 +320,7 @@ export function ChatPane({ controls, repoId, repositoryName, userName, timeTrave
                       {!message.live && message.content && (
                         <div className="kv-msg-footer">
                           <AnswerActions content={message.content} canRegenerate={index === lastAssistantIndex && !chatLoading && lastUserIndex >= 0} onRegenerate={controls.onRegenerate} />
-                          {message.messageId && <AnswerFeedback messageId={message.messageId} />}
+                          {message.messageId && <AnswerFeedback key={message.messageId} messageId={message.messageId} />}
                         </div>
                       )}
                     </>
