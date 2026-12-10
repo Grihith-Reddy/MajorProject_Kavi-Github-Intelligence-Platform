@@ -996,7 +996,7 @@ def _fetch_candidate_entries(db: Session, payload: ChatQuery, strategy: str = "h
     return _merge_entry_rows(merged, recency_entries, limit=target_limit)
 
 
-def _fetch_repo_overview_entries(db: Session, repo_id: str, limit: int = 20) -> list[dict]:
+def _fetch_repo_overview_entries(db: Session, repo_id: str, limit: int = 20, as_of: str | None = None) -> list[dict]:
     try:
         return db.execute(
             text(
@@ -1016,11 +1016,13 @@ def _fetch_repo_overview_entries(db: Session, repo_id: str, limit: int = 20) -> 
                 FROM knowledge_entries k
                 LEFT JOIN pull_requests pr ON pr.id = k.pr_id
                 WHERE k.repo_id = :repo_id
+                  AND (CAST(:as_of AS timestamptz) IS NULL
+                       OR COALESCE(pr.merged_at, pr.created_at, k.created_at) <= CAST(:as_of AS timestamptz))
                 ORDER BY COALESCE(pr.merged_at, pr.updated_at, k.updated_at) DESC
                 LIMIT :limit
                 """
             ),
-            {"repo_id": repo_id, "limit": max(limit, 12)},
+            {"repo_id": repo_id, "limit": max(limit, 12), "as_of": as_of_bound(as_of)},
         ).mappings().all()
     except Exception:
         db.rollback()  # an aborted transaction would make every later query in this request fail
@@ -1751,7 +1753,7 @@ def chat_query(
         memory_context = None
 
     entries = (
-        _fetch_repo_overview_entries(db, payload.repo_id, limit=max(payload.limit, 18))
+        _fetch_repo_overview_entries(db, payload.repo_id, limit=max(payload.limit, 18), as_of=payload.as_of)
         if mode == "repo_overview"
         else _fetch_candidate_entries(db, payload)
     )
