@@ -24,6 +24,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.services.ai_service import AIService
+from app.services.retrieval_service import ChatQuery, _fetch_candidate_entries
 
 logger = logging.getLogger(__name__)
 
@@ -173,7 +174,6 @@ def judge_faithfulness(ai: AIService, question: str, records: list[dict[str, Any
 
 
 def run_evaluation(db: Session, repo_id: str, run_id: str) -> None:
-    from app.api.chat import ChatQuery, _fetch_candidate_entries  # local import avoids a cycle
 
     started = time.time()
     try:

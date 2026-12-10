@@ -422,7 +422,7 @@ class GuardianIntegrationTests(unittest.TestCase):
             app.dependency_overrides.pop(get_current_user, None)
 
     def test_time_travel_limits_memory_and_pull_requests_to_the_date(self):
-        from app.api.chat import ChatQuery, _fetch_candidate_entries
+        from app.services.retrieval_service import ChatQuery, _fetch_candidate_entries
         from app.core.security import UserContext
         from app.services.agent_service import RepoAgentTools
 

@@ -2,7 +2,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from app.api.chat import (
+from app.services.retrieval_service import (
     _build_requested_file_answer,
     _extract_requested_file_path,
     _match_requested_file_paths,
@@ -80,7 +80,7 @@ class ChatFileContextTests(unittest.TestCase):
         self.assertIn("could not find an exact match", response["structured"]["summary"])
         self.assertIn("not guessed or generated", response["structured"]["summary"])
 
-    @patch("app.api.chat.github_for_user")
+    @patch("app.services.retrieval_service.github_for_user")
     def test_resolves_exact_file_from_authorized_repository(
         self,
         github_for_user,
@@ -111,7 +111,7 @@ class ChatFileContextTests(unittest.TestCase):
             max_chars=60000,
         )
 
-    @patch("app.api.chat.github_for_user")
+    @patch("app.services.retrieval_service.github_for_user")
     def test_duplicate_basename_is_not_guessed(
         self,
         github_for_user,

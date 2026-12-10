@@ -24,6 +24,7 @@ from app.core.security import UserContext
 from app.core.settings import settings
 from app.services.ai_service import AIService, gemini_model_chain, is_quota_exhausted, mark_model_exhausted
 from app.services.github_service import GitHubService, github_for_user
+from app.services.retrieval_service import ChatQuery, _build_repo_overview_context, _fetch_candidate_entries
 
 
 logger = logging.getLogger(__name__)
@@ -238,7 +239,6 @@ class RepoAgentTools:
     # ── tools ───────────────────────────────────────────────────────────────
 
     def search_memory(self, query: str) -> dict[str, Any]:
-        from app.api.chat import ChatQuery, _fetch_candidate_entries  # local import avoids a cycle
 
         payload = ChatQuery(repo_id=self.repo_id, query=str(query or "")[:500] or "overview", limit=6, as_of=self.as_of)
         rows = _fetch_candidate_entries(self.db, payload, strategy="hybrid")[:6]
@@ -377,7 +377,6 @@ class RepoAgentTools:
         }
 
     def who_knows(self, topic: str) -> dict[str, Any]:
-        from app.api.chat import ChatQuery, _fetch_candidate_entries
 
         payload = ChatQuery(repo_id=self.repo_id, query=str(topic or "")[:300] or "code", limit=10, as_of=self.as_of)
         rows = _fetch_candidate_entries(self.db, payload, strategy="hybrid")[:10]
@@ -443,7 +442,6 @@ class RepoAgentTools:
         }
 
     def repo_overview(self) -> dict[str, Any]:
-        from app.api.chat import _build_repo_overview_context
 
         context = _build_repo_overview_context(
             self.db, self.repo_id, self.current_user, self.repo_meta, include_live_inventory=False
