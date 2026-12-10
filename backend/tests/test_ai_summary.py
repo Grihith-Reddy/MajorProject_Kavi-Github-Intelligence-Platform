@@ -253,5 +253,20 @@ class AISummaryTests(unittest.TestCase):
         general.assert_not_called()
         self.assertTrue(payload["answer"])
 
+    def test_old_fallback_summaries_are_recognised_for_redo(self):
+        from app.services.ingestion_service import _is_fallback_entry
+
+        service = AIService()
+        with_files = service._fallback_summary({"number": 7, "title": "Add x", "files": [{"filename": "a.py", "additions": 3, "deletions": 1}], "body": "", "commits": []})
+        without_files = service._fallback_summary({"number": 8, "title": "Tiny", "files": [], "body": "", "commits": []})
+        # Rows written before the 'fallback' label existed carry the Gemini model name.
+        self.assertTrue(_is_fallback_entry({"ai_model": "gemini-x", "summary": with_files["summary"]}))
+        self.assertTrue(_is_fallback_entry({"ai_model": "gemini-x", "summary": without_files["summary"]}))
+        self.assertTrue(_is_fallback_entry({"ai_model": "fallback", "summary": "anything"}))
+        # Gemini deliberately off, or a real summary: keep.
+        self.assertFalse(_is_fallback_entry({"ai_model": "rule-based", "summary": with_files["summary"]}))
+        self.assertFalse(_is_fallback_entry({"ai_model": "gemini-x", "summary": "Adds login with OAuth."}))
+        self.assertFalse(_is_fallback_entry({"ai_model": "gemini-x", "summary": None}))
+
 if __name__ == "__main__":
     unittest.main()

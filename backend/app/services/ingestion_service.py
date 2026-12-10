@@ -384,13 +384,31 @@ def _upsert_participants(
         )
 
 
+# Summaries written by the rule-based fallback while Gemini was failing. Rows from before the
+# 'fallback' label existed carry the Gemini model name, so they are also recognised by the fixed
+# opening sentence _fallback_summary writes. Rows labelled 'rule-based' (Gemini deliberately off)
+# are not redone.
+_FALLBACK_SUMMARY_RE = re.compile(r"^PR (#\d+ updates \d+ files with about \d+ additions and \d+ deletions\.|'.*' has limited metadata)", re.S)
+_FALLBACK_ENTRY_SQL = (
+    "k.ai_model IS NOT DISTINCT FROM 'fallback' OR (k.ai_model IS DISTINCT FROM 'rule-based' AND COALESCE(k.summary, '') ~ "
+    "'^PR (#[0-9]+ updates [0-9]+ files with about [0-9]+ additions and [0-9]+ deletions\\.|''.*'' has limited metadata)')"
+)
+
+
+def _is_fallback_entry(entry: dict[str, Any]) -> bool:
+    model = entry.get("ai_model")
+    if model == "fallback":
+        return True
+    return model != "rule-based" and bool(_FALLBACK_SUMMARY_RE.match(str(entry.get("summary") or "")))
+
+
 def _existing_pr_index(db: Session, repo_id: str) -> dict[int, dict[str, Any]]:
     rows = db.execute(
         text(
-            """
-            -- a 'fallback' summary was written while Gemini failed: treat it as missing so it is redone
+            f"""
+            -- a fallback summary was written while Gemini failed: treat it as missing so it is redone
             SELECT pr.github_pr_number, pr.updated_at,
-                   (k.id IS NOT NULL AND k.ai_model IS DISTINCT FROM 'fallback') AS has_entry
+                   (k.id IS NOT NULL AND NOT ({_FALLBACK_ENTRY_SQL})) AS has_entry
             FROM pull_requests pr
             LEFT JOIN knowledge_entries k ON k.pr_id = pr.id
             WHERE pr.repo_id = :repo_id
@@ -522,7 +540,7 @@ def sync_repository(
                 existing = db.execute(
                     text(
                         """
-                        SELECT id, source_data_hash, ai_model
+                        SELECT id, source_data_hash, ai_model, summary
                         FROM knowledge_entries
                         WHERE pr_id = :pr_id
                         """
@@ -533,7 +551,7 @@ def sync_repository(
                 if (
                     existing
                     and existing.get("source_data_hash") == source_hash
-                    and existing.get("ai_model") != "fallback"
+                    and not _is_fallback_entry(existing)
                 ):
                     knowledge_entry_id = str(existing["id"])
                 else:
