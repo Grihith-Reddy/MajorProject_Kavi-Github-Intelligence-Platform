@@ -1,4 +1,4 @@
-﻿# KAVI Workflows
+# KAVI Workflows
 
 ## 1) User Authentication
 1. User clicks "Login" and authenticates via Firebase.
@@ -15,16 +15,16 @@
 
 ## 3) Repository Sync
 1. User chooses a repository to sync.
-2. Frontend posts to `/ingestion/repositories/sync`.
-3. Backend fetches PRs, commits, comments, and reviews.
-4. AI summary is generated once per PR and stored in `knowledge_entries`.
-5. File mappings are created for approximate line ranges.
+2. Frontend posts to `/ingestion/repositories/sync`, which queues a sync job and returns its id.
+3. The job fetches only PRs changed since the last sync: commits, comments and reviews.
+4. An AI summary is generated once per PR and stored in `knowledge_entries`, with an embedding for semantic search.
+5. File mappings are created for approximate line ranges; the frontend polls `/ingestion/jobs/{id}` for progress.
 
 ## 4) Chat Query
-1. User submits a chat question in the dashboard.
-2. Backend searches `knowledge_entries` using full-text search.
-3. Results are returned with PR context and file references.
-4. Frontend renders the response with sources, file paths, and line ranges.
+1. User asks a question on the Chat page.
+2. Frontend posts to `/chat/stream` (Server-Sent Events).
+3. A Gemini agent searches KAVI's memory with hybrid retrieval (keyword, full-text and semantic, fused with RRF) and can read PRs and files through its tools.
+4. The answer streams back with its reasoning steps and citations to the pull requests and files it used.
 
 ## 5) File Detail
 1. User selects a file from the dashboard.

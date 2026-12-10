@@ -185,7 +185,7 @@ flowchart TB
 </pre></div>
       <table>
         <tr><th>Expensive route (12/min)</th><th>Why</th></tr>
-        <tr><td><code>/api/chat/query</code>, <code>/api/chat/stream</code>, <code>/api/mcp/ask</code></td><td>Each call runs the Gemini agent</td></tr>
+        <tr><td><code>/api/chat/query</code>, <code>/api/chat/stream</code>, <code>/api/mcp/ask</code></td><td>Each call spends Gemini quota (the agent, or the classic answer pipeline)</td></tr>
         <tr><td><code>/api/ingestion/repositories/sync</code>, <code>/api/guardian/sync</code></td><td>Starts a GitHub crawl and AI summaries</td></tr>
         <tr><td><code>/api/guardian/review</code>, <code>…/quality/run</code></td><td>AI judging and evaluation runs</td></tr>
       </table>
