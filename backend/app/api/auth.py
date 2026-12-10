@@ -39,10 +39,3 @@ def verify(current_user: UserContext = Depends(get_current_user), db: Session = 
     user = upsert_user(db, current_user)
     audit_log("auth.verify", auth0_sub=current_user.sub, user_id=user["id"])
     return {"status": "ok", "user": user}
-
-
-@router.get("/me")
-def me(current_user: UserContext = Depends(get_current_user), db: Session = Depends(get_db)):
-    user = upsert_user(db, current_user)
-    audit_log("auth.me", auth0_sub=current_user.sub, user_id=user["id"])
-    return {"user": user}

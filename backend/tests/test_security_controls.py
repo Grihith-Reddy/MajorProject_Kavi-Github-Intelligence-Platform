@@ -260,15 +260,14 @@ class HardeningTests(unittest.TestCase):
         self.assertNotEqual(statuses[1], 429)
         self.assertEqual(statuses[2], 429)
         # The cheap budget is separate, so ordinary reads keep working.
-        self.assertNotEqual(self.client.get("/api/auth/me").status_code, 429)
+        self.assertNotEqual(self.client.get("/api/auth/verify").status_code, 429)
 
     def test_malformed_ids_are_not_found_without_touching_the_database(self):
-        from app.core.access import assert_entry_access, assert_repo_access
+        from app.core.access import assert_repo_access
 
-        for check in (assert_repo_access, assert_entry_access):
-            with self.assertRaises(HTTPException) as ctx:
-                check(None, "1 OR 1=1", "auth0|x")  # db is never used
-            self.assertEqual(ctx.exception.status_code, 404)
+        with self.assertRaises(HTTPException) as ctx:
+            assert_repo_access(None, "1 OR 1=1", "auth0|x")  # db is never used
+        self.assertEqual(ctx.exception.status_code, 404)
 
 
 class UnhandledErrorTests(unittest.TestCase):

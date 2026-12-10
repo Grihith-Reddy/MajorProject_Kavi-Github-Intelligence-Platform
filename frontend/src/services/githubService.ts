@@ -16,13 +16,9 @@ interface RepositoryListResponse {
 }
 
 export interface SyncRepositoryResponse {
-  status: 'queued' | 'completed'
-  repo_full_name?: string
-  repo_id?: string
-  job_id?: string
-  synced_prs?: number
-  skipped_unchanged?: number
-  errors?: Array<{ pr: number; error: string }>
+  status: 'queued'
+  repo_full_name: string
+  job_id: string
 }
 
 export interface SyncJobProgress {
@@ -96,16 +92,8 @@ export const listRepositories = async (api: AxiosInstance) => {
   return data as RepositoryListResponse
 }
 
-export const syncRepository = async (
-  api: AxiosInstance,
-  repoFullName: string,
-  options: { wait?: boolean; fullResync?: boolean } = {}
-) => {
-  const { wait = false, fullResync = false } = options
-  const { data } = await api.post(`/ingestion/repositories/sync?wait=${wait}`, {
-    repo_full_name: repoFullName,
-    full_resync: fullResync,
-  })
+export const syncRepository = async (api: AxiosInstance, repoFullName: string) => {
+  const { data } = await api.post('/ingestion/repositories/sync', { repo_full_name: repoFullName })
   return data as SyncRepositoryResponse
 }
 

@@ -4,7 +4,7 @@ from fastapi import HTTPException
 
 from app.api.chat import ChatQuery, chat_query
 from app.api.ingestion import repo_status
-from app.api.knowledge import entry_detail, list_entries
+from app.api.knowledge import list_entries
 from app.core.security import UserContext
 
 
@@ -28,9 +28,8 @@ class FakeResult:
 
 
 class FakeSession:
-    def __init__(self, *, allowed_repos=None, allowed_entries=None):
+    def __init__(self, *, allowed_repos=None):
         self.allowed_repos = allowed_repos or {}
-        self.allowed_entries = allowed_entries or {}
 
     def execute(self, statement, params=None):
         sql = str(statement)
@@ -38,9 +37,6 @@ class FakeSession:
 
         if "FROM repositories r" in sql and "JOIN repository_access ra" in sql:
             return FakeResult(row=self.allowed_repos.get(params.get("repo_id")))
-
-        if "FROM knowledge_entries k" in sql and "JOIN repositories r ON r.id = k.repo_id" in sql:
-            return FakeResult(row=self.allowed_entries.get(params.get("entry_id")))
 
         if "FROM sync_jobs" in sql:
             return FakeResult(row=None)
@@ -71,14 +67,6 @@ class AccessControlTests(unittest.TestCase):
 
         with self.assertRaises(HTTPException) as ctx:
             list_entries("repo-b", current_user=self.user, db=db)
-
-        self.assertEqual(ctx.exception.status_code, 404)
-
-    def test_entry_detail_rejects_entry_without_access(self):
-        db = FakeSession()
-
-        with self.assertRaises(HTTPException) as ctx:
-            entry_detail("entry-b", current_user=self.user, db=db)
 
         self.assertEqual(ctx.exception.status_code, 404)
 

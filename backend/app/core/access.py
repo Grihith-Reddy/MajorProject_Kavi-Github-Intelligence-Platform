@@ -122,32 +122,6 @@ def revoke_repository_access(db: Session, repo_full_name: str, github_account_id
     db.commit()
 
 
-def assert_entry_access(db: Session, entry_id: str, auth0_sub: str) -> dict:
-    if not is_uuid(entry_id):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Knowledge entry not found")
-    entry = db.execute(
-        text(
-            """
-            SELECT DISTINCT
-                k.id,
-                k.repo_id,
-                r.full_name
-            FROM knowledge_entries k
-            JOIN repositories r ON r.id = k.repo_id
-            JOIN repository_access ra ON ra.repository_id = r.id
-            JOIN github_accounts ga ON ga.id = ra.github_account_id
-            JOIN users u ON u.id = ga.user_id
-            WHERE k.id = :entry_id
-              AND u.auth0_sub = :auth0_sub
-            """
-        ),
-        {"entry_id": entry_id, "auth0_sub": auth0_sub},
-    ).mappings().first()
-    if not entry:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Knowledge entry not found")
-    return dict(entry)
-
-
 def grant_repository_access(db: Session, repository_id: str, github_account_id: str, permission: str = "read") -> None:
     db.execute(
         text(

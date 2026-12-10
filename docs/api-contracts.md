@@ -11,10 +11,6 @@ Validates Firebase ID token and upserts user.
 { "status": "ok", "user": { "id": "uuid", "auth0_sub": "firebase-uid", "email": "..." } }
 ```
 
-### GET `/auth/me`
-Returns the current user.
-- Auth: Required
-
 ## GitHub App authorization
 ### GET `/github/status`
 Returns whether the authenticated user has connected GitHub.
@@ -59,16 +55,15 @@ Lists accessible repositories with sync status.
 
 ## Ingestion
 ### POST `/ingestion/repositories/sync`
-Triggers repository ingestion.
+Queues repository ingestion. Poll `GET /ingestion/jobs/{job_id}` for progress.
 - Auth: Required
-- Query: `wait=true|false`
 - Body:
 ```json
-{ "repo_full_name": "org/repo" }
+{ "repo_full_name": "org/repo", "full_resync": false }
 ```
-- Response (wait=true):
+- Response:
 ```json
-{ "status": "completed", "repo_id": "uuid", "synced_prs": 12, "errors": [] }
+{ "status": "queued", "repo_full_name": "org/repo", "job_id": "uuid" }
 ```
 
 ### GET `/ingestion/repositories/{repo_id}/status`
@@ -77,12 +72,6 @@ Returns sync metadata for a repository.
 ## Knowledge
 ### GET `/knowledge/repositories/{repo_id}/entries`
 Lists knowledge entries for a repository.
-
-### GET `/knowledge/entries/{entry_id}`
-Returns a single knowledge entry and file mappings.
-
-### GET `/knowledge/repositories/{repo_id}/timeline`
-Returns PR timeline data.
 
 ### GET `/knowledge/repositories/{repo_id}/files`
 Lists distinct files tracked in knowledge entries.
@@ -148,7 +137,7 @@ All endpoints below require a Firebase bearer token unless noted.
 
 ### Knowledge
 - `GET /knowledge/repositories/{repo_id}/evolution`: monthly PR activity, milestones, most-changed files and contributors.
-- `GET /knowledge/repositories/{repo_id}/git-visualization?limit=300`: recent pull requests with branches and merge times.
+- `GET /knowledge/repositories/{repo_id}/git-explorer`: pull requests with branches, commits, people, files and promises for the Git Explorer page.
 
 ### Insights
 - `GET /insights/health`: per-repository summary (sync time, PR and indexed counts, open and kept promises, at-risk and single-expert modules) for every repository the user can open.

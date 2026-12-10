@@ -148,22 +148,17 @@ export function RepositorySelectionPage() {
     }
   }
 
-  const handleSync = async (repo: RepositorySummary, fullResync = false) => {
+  const handleSync = async (repo: RepositorySummary) => {
     setSyncing((prev) => ({ ...prev, [repo.full_name]: true }))
     setSyncProgress((prev) => ({ ...prev, [repo.full_name]: { phase: 'queued', processed: 0, total: 0, status: 'queued' } }))
     setSyncError(null)
     setSyncNotice(null)
 
     try {
-      const started = await syncRepository(api, repo.full_name, { fullResync })
-      let syncedRepoId = started.repo_id
-      let syncedPrs = typeof started.synced_prs === 'number' ? started.synced_prs : 0
-
-      if (started.status === 'queued' && started.job_id) {
-        const job = await waitForJob(repo.full_name, started.job_id)
-        syncedRepoId = job.repo_id ?? job.result_summary?.repo_id ?? syncedRepoId
-        syncedPrs = job.result_summary?.synced_prs ?? 0
-      }
+      const started = await syncRepository(api, repo.full_name)
+      const job = await waitForJob(repo.full_name, started.job_id)
+      let syncedRepoId = job.repo_id ?? job.result_summary?.repo_id
+      const syncedPrs = job.result_summary?.synced_prs ?? 0
 
       // Refresh counts from the knowledge base: an incremental sync may process
       // zero PRs simply because nothing changed since the last run.
@@ -179,7 +174,7 @@ export function RepositorySelectionPage() {
 
       if (syncedRepoId && totalPrs > 0) {
         toast.success(`${repo.full_name} synced`, { description: syncedPrs ? `${syncedPrs} pull request${syncedPrs === 1 ? '' : 's'} analysed.` : 'Already up to date.' })
-        if (fullResync || repo.synced_at) {
+        if (repo.synced_at) {
           setSyncNotice(
             syncedPrs > 0
               ? `${repo.full_name} is up to date. ${syncedPrs} pull request${syncedPrs === 1 ? '' : 's'} refreshed.`
