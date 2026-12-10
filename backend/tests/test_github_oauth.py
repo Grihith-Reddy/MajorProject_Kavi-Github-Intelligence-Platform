@@ -101,7 +101,7 @@ class GitHubAppAuthorizationTests(unittest.TestCase):
 
         self.assertEqual(raised.exception.status_code, 409)
 
-    @patch("app.services.github_service.requests.post")
+    @patch("app.services.github_service.requests.request")
     def test_token_exchange_sends_pkce_verifier(self, post):
         response = post.return_value
         response.status_code = 200
@@ -110,6 +110,7 @@ class GitHubAppAuthorizationTests(unittest.TestCase):
         result = exchange_code_for_token("authorization-code", "pkce-verifier")
 
         self.assertEqual(result, {"access_token": "token"})
+        self.assertEqual(post.call_args.args[0], "POST")
         self.assertEqual(
             post.call_args.kwargs["data"]["code_verifier"],
             "pkce-verifier",

@@ -416,86 +416,59 @@ class GitHubService:
     stop=stop_after_attempt(settings.OUTBOUND_RETRY_ATTEMPTS),
     retry_error_callback=_github_unavailable,
 )
+def _oauth_call(method: str, url: str, action: str, **kwargs: Any) -> dict[str, Any]:
+    """One sign-in-flow request to GitHub, with the retries and circuit breaker the API client uses.
+
+    `action` names the step in logs and errors, e.g. "OAuth exchange" or "user lookup".
+    """
+    github_circuit_breaker.before_request()
+    try:
+        response = requests.request(method, url, timeout=settings.REQUEST_TIMEOUT_SECONDS, **kwargs)
+    except requests.RequestException:
+        github_circuit_breaker.record_failure()
+        raise
+
+    if response.status_code in {429, 500, 502, 503, 504}:
+        github_circuit_breaker.record_failure()
+        raise RetryableGitHubError(f"Retryable GitHub {action} error: {response.status_code}")
+
+    if response.status_code >= 400:
+        logger.warning(
+            f"GitHub {action} failed",
+            extra={
+                "status_code": response.status_code,
+                "response_excerpt": _response_excerpt(response),
+            },
+        )
+        raise HTTPException(status_code=_upstream_status(response.status_code), detail=f"GitHub {action} failed")
+
+    github_circuit_breaker.record_success()
+    return response.json()
+
+
 def exchange_code_for_token(code: str, code_verifier: str) -> dict[str, Any]:
-    github_circuit_breaker.before_request()
-    try:
-        response = requests.post(
-            f"{settings.GITHUB_OAUTH_BASE}/access_token",
-            headers={"Accept": "application/json"},
-            data={
-                "client_id": settings.GITHUB_CLIENT_ID,
-                "client_secret": settings.GITHUB_CLIENT_SECRET,
-                "code": code,
-                "code_verifier": code_verifier,
-                "redirect_uri": settings.GITHUB_OAUTH_REDIRECT_URI,
-            },
-            timeout=settings.REQUEST_TIMEOUT_SECONDS,
-        )
-    except requests.RequestException:
-        github_circuit_breaker.record_failure()
-        raise
-
-    if response.status_code in {429, 500, 502, 503, 504}:
-        github_circuit_breaker.record_failure()
-        raise RetryableGitHubError(f"Retryable GitHub OAuth error: {response.status_code}")
-
-    if response.status_code >= 400:
-        logger.warning(
-            "GitHub OAuth exchange failed",
-            extra={
-                "status_code": response.status_code,
-                "response_excerpt": _response_excerpt(response),
-            },
-        )
-        raise HTTPException(
-            status_code=_upstream_status(response.status_code),
-            detail="GitHub OAuth exchange failed",
-        )
-
-    github_circuit_breaker.record_success()
-    return response.json()
+    return _oauth_call(
+        "POST",
+        f"{settings.GITHUB_OAUTH_BASE}/access_token",
+        "OAuth exchange",
+        headers={"Accept": "application/json"},
+        data={
+            "client_id": settings.GITHUB_CLIENT_ID,
+            "client_secret": settings.GITHUB_CLIENT_SECRET,
+            "code": code,
+            "code_verifier": code_verifier,
+            "redirect_uri": settings.GITHUB_OAUTH_REDIRECT_URI,
+        },
+    )
 
 
-@retry(
-    retry=retry_if_exception_type((requests.RequestException, RetryableGitHubError)),
-    wait=wait_exponential(multiplier=1, min=1, max=10),
-    stop=stop_after_attempt(settings.OUTBOUND_RETRY_ATTEMPTS),
-    retry_error_callback=_github_unavailable,
-)
 def get_authenticated_user(token: str) -> dict[str, Any]:
-    github_circuit_breaker.before_request()
-    try:
-        response = requests.get(
-            f"{settings.GITHUB_API_BASE}/user",
-            headers={
-                "Authorization": f"Bearer {token}",
-                "Accept": "application/vnd.github+json",
-            },
-            timeout=settings.REQUEST_TIMEOUT_SECONDS,
-        )
-    except requests.RequestException:
-        github_circuit_breaker.record_failure()
-        raise
-
-    if response.status_code in {429, 500, 502, 503, 504}:
-        github_circuit_breaker.record_failure()
-        raise RetryableGitHubError(f"Retryable GitHub user fetch error: {response.status_code}")
-
-    if response.status_code >= 400:
-        logger.warning(
-            "GitHub authenticated user lookup failed",
-            extra={
-                "status_code": response.status_code,
-                "response_excerpt": _response_excerpt(response),
-            },
-        )
-        raise HTTPException(
-            status_code=_upstream_status(response.status_code),
-            detail="GitHub user lookup failed",
-        )
-
-    github_circuit_breaker.record_success()
-    return response.json()
+    return _oauth_call(
+        "GET",
+        f"{settings.GITHUB_API_BASE}/user",
+        "user lookup",
+        headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"},
+    )
 
 
 def github_for_user(db: Any, current_user: Any) -> GitHubService:
