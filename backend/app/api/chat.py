@@ -1977,6 +1977,21 @@ def _conversation_payload(conversation: dict[str, Any] | None, repo_id: str) -> 
     }
 
 
+class _StreamCancelled(Exception):
+    """Raised inside the agent thread when the browser has gone away."""
+
+
+def _cancellable_emit(outbox: "queue.Queue[tuple[str, dict[str, Any]] | None]", cancelled: threading.Event):
+    """emit() for run_agent: stops the agent at its next event once the stream is cancelled."""
+
+    def emit(name: str, data: dict[str, Any]) -> None:
+        if cancelled.is_set():
+            raise _StreamCancelled()
+        outbox.put((name, data))
+
+    return emit
+
+
 @router.post("/stream")
 def chat_stream(
     payload: ChatQuery,
@@ -1999,6 +2014,8 @@ def chat_stream(
 
     def generate():
         session = SessionLocal()
+        cancelled = threading.Event()
+        thread: threading.Thread | None = None
         try:
             if not AIService()._can_use_gemini():
                 legacy = chat_query(payload, current_user, session)
@@ -2048,10 +2065,12 @@ def chat_stream(
                         tools=tools,
                         history=history,
                         memory_note=memory_note,
-                        emit=lambda name, data: outbox.put((name, data)),
+                        emit=_cancellable_emit(outbox, cancelled),
                     )
                 except AgentUnavailable as exc:
                     outcome["unavailable"] = str(exc)
+                except _StreamCancelled:
+                    outcome["cancelled"] = True
                 except Exception as exc:  # pragma: no cover - defensive
                     logger.exception("Agent crashed")
                     outcome["crashed"] = str(exc)
@@ -2145,6 +2164,11 @@ def chat_stream(
             logger.exception("Streaming chat failed")
             yield _sse("error", {"message": "Something went wrong while answering. Please try again."})
         finally:
+            # The browser may have disconnected mid-answer: stop the agent (no more Gemini calls)
+            # and let it finish with the session before the session is closed under it.
+            cancelled.set()
+            if thread is not None and thread.is_alive():
+                thread.join(timeout=30)
             session.close()
 
     return StreamingResponse(
