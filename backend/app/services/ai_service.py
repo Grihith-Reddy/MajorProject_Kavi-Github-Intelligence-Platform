@@ -882,35 +882,8 @@ class AIService(GeminiClient):
             max_output_tokens=1300,
             response_mime_type="application/json",
         )
-        try:
-            return self.extract_json_object(repaired)
-        except Exception as first_error:
-            second_repair_prompt = (
-                "The attempted JSON below is invalid. Return STRICT VALID JSON ONLY with this exact schema:\n"
-                "{\n"
-                '  "title": "short title",\n'
-                '  "summary": "2-4 sentence summary",\n'
-                '  "sections": [{"heading":"...", "bullets":["...", "..."]}],\n'
-                '  "code_references": [{"file_path":"...", "start_line": null, "end_line": null, "pr_number": null, "note":"..."}],\n'
-                '  "code_snippets": [{"title":"...", "description":"...", "language":"python", "code":"...", "file_path":"...", "start_line": null, "end_line": null, "source":"repository|generated"}],\n'
-                '  "timeline_highlights": [{"label":"...", "detail":"..."}],\n'
-                '  "limitations": ["..."]\n'
-                "}\n"
-                "Rules:\n"
-                "- Use double quotes for all keys and string values.\n"
-                "- Do not include trailing commas.\n"
-                "- Do not include markdown or commentary.\n"
-                "- If unknown, use empty strings/arrays.\n\n"
-                f"PARSER_ERROR:\n{str(first_error)[:500]}\n\n"
-                f"INVALID_JSON_ATTEMPT:\n{str(repaired or '')[:18000]}"
-            )
-            repaired_second = self.call_gemini(
-                second_repair_prompt,
-                temperature=0.0,
-                max_output_tokens=1300,
-                response_mime_type="application/json",
-            )
-            return self.extract_json_object(repaired_second)
+        # One repair attempt only: if this still is not JSON, the caller falls back to the rule-based answer.
+        return self.extract_json_object(repaired)
 
     def _normalize_summary(self, parsed: dict[str, Any], pr_payload: dict[str, Any]) -> dict[str, Any]:
         fallback = self._fallback_summary(pr_payload)
