@@ -19,12 +19,11 @@ from fastapi import HTTPException
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.core.access import require_github_account, require_user_id
 from app.core.resilience import ai_circuit_breaker
-from app.core.security import UserContext, decrypt_token
+from app.core.security import UserContext
 from app.core.settings import settings
 from app.services.ai_service import AIService, gemini_model_chain, is_quota_exhausted, mark_model_exhausted
-from app.services.github_service import GitHubService
+from app.services.github_service import GitHubService, github_for_user
 
 
 logger = logging.getLogger(__name__)
@@ -157,9 +156,7 @@ class RepoAgentTools:
     @property
     def github(self) -> GitHubService:
         if self._github is None:
-            user_id = require_user_id(self.db, self.current_user.sub)
-            account = require_github_account(self.db, user_id)
-            self._github = GitHubService(decrypt_token(account["access_token_encrypted"]))
+            self._github = github_for_user(self.db, self.current_user)
         return self._github
 
     @property

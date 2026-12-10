@@ -8,23 +8,17 @@ from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.core.access import assert_repo_access, is_uuid, require_github_account, require_user_id
+from app.core.access import assert_repo_access, is_uuid, require_user_id
 from app.core.audit import audit_log
 from app.core.database import SessionLocal, get_db
-from app.core.security import UserContext, decrypt_token, get_current_user
+from app.core.security import UserContext, get_current_user
 from app.core.tokens import create_token, list_tokens, revoke_token
 from app.services.eval_service import run_evaluation
-from app.services.github_service import GitHubService
+from app.services.github_service import github_for_user
 from app.services.map_service import build_knowledge_map
 from app.services.why_service import get_file_why
 
 router = APIRouter(prefix="/insights", tags=["insights"])
-
-
-def github_for_user(db: Session, current_user: UserContext) -> GitHubService:
-    user_id = require_user_id(db, current_user.sub)
-    account = require_github_account(db, user_id)
-    return GitHubService(decrypt_token(account["access_token_encrypted"]))
 
 
 @router.get("/repositories/{repo_id}/tree")

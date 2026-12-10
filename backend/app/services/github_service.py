@@ -496,3 +496,12 @@ def get_authenticated_user(token: str) -> dict[str, Any]:
 
     github_circuit_breaker.record_success()
     return response.json()
+
+
+def github_for_user(db: Any, current_user: Any) -> GitHubService:
+    """GitHub client acting with the signed-in user's stored GitHub App token."""
+    from app.core.access import require_github_account, require_user_id  # local: access imports this module lazily too
+    from app.core.security import decrypt_token
+
+    account = require_github_account(db, require_user_id(db, current_user.sub))
+    return GitHubService(decrypt_token(account["access_token_encrypted"]))

@@ -12,15 +12,15 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.core.access import assert_repo_access, is_uuid, require_github_account, require_user_id, upsert_user
+from app.core.access import assert_repo_access, is_uuid, upsert_user
 from app.core.audit import audit_log
 from app.core.database import get_db
-from app.core.security import UserContext, decrypt_token, get_current_user
+from app.core.security import UserContext, get_current_user
 from app.services.ai_service import AIService
 from app.core.database import SessionLocal
 from app.services.agent_service import AgentUnavailable, RepoAgentTools, history_from_memory, run_agent
 from app.services.embedding_service import reciprocal_rank_fusion, semantic_search
-from app.services.github_service import GitHubService
+from app.services.github_service import github_for_user
 from app.services.memory_service import (
     append_chat_message,
     build_memory_context,
@@ -285,9 +285,7 @@ def _resolve_requested_file(
     current_user: UserContext,
     repo_meta: dict[str, Any],
 ) -> dict[str, Any]:
-    user_id = require_user_id(db, current_user.sub)
-    gh_account = require_github_account(db, user_id)
-    github = GitHubService(decrypt_token(gh_account["access_token_encrypted"]))
+    github = github_for_user(db, current_user)
     repo_full_name = str(repo_meta.get("full_name") or "").strip()
     if not repo_full_name:
         raise HTTPException(
@@ -1152,10 +1150,7 @@ def _build_live_file_sources(
                 candidate_paths.append(file_path)
 
     try:
-        user_id = require_user_id(db, current_user.sub)
-        gh_account = require_github_account(db, user_id)
-        token = decrypt_token(gh_account["access_token_encrypted"])
-        github = GitHubService(token)
+        github = github_for_user(db, current_user)
     except Exception:
         logger.warning("Unable to initialize GitHub client for live file context", exc_info=True)
         return []
@@ -1579,10 +1574,7 @@ def _build_repo_overview_context(
 
     if include_live_inventory:
         try:
-            user_id = require_user_id(db, current_user.sub)
-            gh_account = require_github_account(db, user_id)
-            token = decrypt_token(gh_account["access_token_encrypted"])
-            github = GitHubService(token)
+            github = github_for_user(db, current_user)
             inventory = github.list_repository_tree(
                 str(repo_meta.get("full_name")),
                 branch=str(repo_meta.get("default_branch") or "main"),
