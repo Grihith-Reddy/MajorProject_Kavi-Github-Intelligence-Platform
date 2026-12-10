@@ -11,6 +11,7 @@ from app.core.settings import settings
 from app.api.chat import ChatQuery
 from app.api.ingestion import SyncRequest
 from app.services.ai_service import AIService
+from app.services.gemini_client import GeminiClient
 
 
 class RequestSizeLimitTests(unittest.TestCase):
@@ -111,11 +112,11 @@ class AuthenticationAndOutboundSecretTests(unittest.TestCase):
         with (
             patch.object(settings, "AI_API_KEY", "unit-test-key"),
             patch.object(settings, "AI_MODEL", "gemini-test"),
-            patch("app.services.ai_service.requests.post", return_value=response) as post,
-            patch("app.services.ai_service.ai_circuit_breaker.before_request"),
-            patch("app.services.ai_service.ai_circuit_breaker.record_success"),
+            patch("app.services.gemini_client.requests.post", return_value=response) as post,
+            patch("app.services.gemini_client.ai_circuit_breaker.before_request"),
+            patch("app.services.gemini_client.ai_circuit_breaker.record_success"),
         ):
-            result = service._call_gemini("test prompt", 0.1, 100)
+            result = service.call_gemini("test prompt", 0.1, 100)
 
         self.assertEqual(result, "safe response")
         request_url = post.call_args.args[0]
@@ -138,10 +139,10 @@ class AuthenticationAndOutboundSecretTests(unittest.TestCase):
 
         with (
             patch.object(settings, "AI_API_KEY", "unit-test-key"),
-            patch.object(AIService, "_model_discovery_attempted", False),
-            patch("app.services.ai_service.requests.get", return_value=response) as get,
+            patch.object(GeminiClient, "_model_discovery_attempted", False),
+            patch("app.services.gemini_client.requests.get", return_value=response) as get,
         ):
-            model_name = service._discover_supported_model()
+            model_name = service.discover_supported_model()
 
         self.assertEqual(model_name, "gemini-2.5-flash")
         self.assertNotIn("unit-test-key", get.call_args.args[0])

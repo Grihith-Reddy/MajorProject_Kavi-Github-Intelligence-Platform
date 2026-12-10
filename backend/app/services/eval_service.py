@@ -69,8 +69,8 @@ def _generate_questions(ai: AIService, entries: list[dict[str, Any]]) -> list[di
             )
         )
         try:
-            raw = ai._call_gemini(prompt, temperature=0.4, max_output_tokens=3000, response_mime_type="application/json")
-            parsed = ai._extract_json_object(raw)
+            raw = ai.call_gemini(prompt, temperature=0.4, max_output_tokens=3000, response_mime_type="application/json")
+            parsed = ai.extract_json_object(raw)
         except Exception:
             logger.warning("Question generation batch failed", exc_info=True)
             continue
@@ -129,7 +129,7 @@ def _entry_records(db: Session, entry_ids: list[str]) -> list[dict[str, Any]]:
 def judge_faithfulness(ai: AIService, question: str, records: list[dict[str, Any]], gold_pr: int | None) -> dict[str, Any]:
     """Answer from retrieved records, then have a second call verify every cited claim."""
     sources = [{k: v for k, v in record.items() if k != "id"} for record in records]
-    raw = ai._call_gemini(
+    raw = ai.call_gemini(
         "Answer the question using ONLY the pull-request records below, in 2-4 sentences. Break the answer into "
         "atomic claims and cite the PR number(s) each claim relies on.\n"
         'Return STRICT JSON: {"answer": "...", "claims": [{"text": "...", "pr_numbers": [1]}]}\n\n'
@@ -138,11 +138,11 @@ def judge_faithfulness(ai: AIService, question: str, records: list[dict[str, Any
         max_output_tokens=2048,
         response_mime_type="application/json",
     )
-    answer = ai._extract_json_object(raw)
+    answer = ai.extract_json_object(raw)
     claims = [c for c in (answer.get("claims") or []) if isinstance(c, dict) and str(c.get("text") or "").strip()][:8]
     if not claims:
         return {"answer": str(answer.get("answer") or ""), "claims": [], "supported": 0, "total": 0, "cites_gold": False}
-    verdict_raw = ai._call_gemini(
+    verdict_raw = ai.call_gemini(
         "You are a strict fact checker. For each claim, decide whether the cited pull-request records explicitly "
         "support it. A claim with no citations, or citing records that do not state it, is NOT supported.\n"
         'Return STRICT JSON: {"verdicts": [{"index": 0, "supported": true}]}\n\n'
@@ -154,7 +154,7 @@ def judge_faithfulness(ai: AIService, question: str, records: list[dict[str, Any
     )
     verdicts = {
         int(v.get("index")): bool(v.get("supported"))
-        for v in (ai._extract_json_object(verdict_raw).get("verdicts") or [])
+        for v in (ai.extract_json_object(verdict_raw).get("verdicts") or [])
         if isinstance(v, dict) and str(v.get("index", "")).lstrip("-").isdigit()
     }
     known_numbers = {record["pr_number"] for record in records}
@@ -181,7 +181,7 @@ def run_evaluation(db: Session, repo_id: str, run_id: str) -> None:
         if len(entries) < MIN_ENTRIES:
             raise ValueError(f"Need at least {MIN_ENTRIES} indexed pull requests to evaluate retrieval.")
         ai = AIService()
-        questions = _generate_questions(ai, entries) if ai._can_use_gemini() else []
+        questions = _generate_questions(ai, entries) if ai.can_use_gemini() else []
         if len(questions) < MIN_ENTRIES:
             questions = _template_questions(entries)
 
@@ -204,7 +204,7 @@ def run_evaluation(db: Session, repo_id: str, run_id: str) -> None:
             cases.append({**case, "ranks": ranks})
 
         faithfulness = None
-        if ai._can_use_gemini():
+        if ai.can_use_gemini():
             supported = claims = answered = cites_gold = 0
             for case in cases[:FAITHFULNESS_SAMPLE]:
                 payload = ChatQuery(repo_id=repo_id, query=case["question"], limit=5)

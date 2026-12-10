@@ -456,7 +456,7 @@ def chat_stream(
         cancelled = threading.Event()
         thread: threading.Thread | None = None
         try:
-            if not AIService()._can_use_gemini():
+            if not AIService().can_use_gemini():
                 legacy = chat_query(payload, current_user, session)
                 yield _sse("legacy", legacy)
                 yield _sse("done", {"conversation": legacy.get("conversation"), "sources": legacy.get("sources", [])})

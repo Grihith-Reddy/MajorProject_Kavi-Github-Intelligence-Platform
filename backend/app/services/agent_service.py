@@ -21,8 +21,7 @@ from sqlalchemy.orm import Session
 
 from app.core.resilience import ai_circuit_breaker
 from app.core.security import UserContext
-from app.core.settings import settings
-from app.services.ai_service import AIService, gemini_model_chain, is_quota_exhausted, mark_model_exhausted
+from app.services.gemini_client import GEMINI_API_BASE, GeminiClient, gemini_model_chain, is_quota_exhausted, mark_model_exhausted
 from app.services.github_service import GitHubService, github_for_user
 from app.services.retrieval_service import ChatQuery, _build_repo_overview_context, _fetch_candidate_entries
 
@@ -586,7 +585,7 @@ def step_summary(name: str, result: dict[str, Any]) -> str:
 
 
 def _model_name() -> str:
-    return AIService._resolved_model_name or AIService()._normalize_model_name(settings.AI_MODEL)
+    return GeminiClient().model_name()
 
 
 def _stream_gemini(contents: list[dict[str, Any]], *, use_tools: bool) -> Iterator[dict[str, Any]]:
@@ -604,9 +603,9 @@ def _stream_gemini(contents: list[dict[str, Any]], *, use_tools: bool) -> Iterat
     for model in gemini_model_chain(_model_name()):
         try:
             response = requests.post(
-                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:streamGenerateContent",
+                f"{GEMINI_API_BASE}/{model}:streamGenerateContent",
                 params={"alt": "sse"},
-                headers={"x-goog-api-key": settings.AI_API_KEY or ""},
+                headers=GeminiClient().headers(),
                 json=body,
                 stream=True,
                 timeout=(10, 120),
@@ -618,13 +617,13 @@ def _stream_gemini(contents: list[dict[str, Any]], *, use_tools: bool) -> Iterat
             mark_model_exhausted(model)
             continue
         if response.status_code == 404:
-            discovered = AIService()._discover_supported_model()
+            discovered = GeminiClient().discover_supported_model()
             if discovered and discovered != model:
                 model = discovered
                 response = requests.post(
-                    f"https://generativelanguage.googleapis.com/v1beta/models/{model}:streamGenerateContent",
+                    f"{GEMINI_API_BASE}/{model}:streamGenerateContent",
                     params={"alt": "sse"},
-                    headers={"x-goog-api-key": settings.AI_API_KEY or ""},
+                    headers=GeminiClient().headers(),
                     json=body,
                     stream=True,
                     timeout=(10, 120),

@@ -128,7 +128,7 @@ class GuardianIntegrationTests(unittest.TestCase):
             "body": "Removes the ledger lookup to speed things up.",
             "files": [{"filename": "app/webhooks.py", "status": "modified", "patch": "@@ -10,5 +10,2 @@\n-    if ledger.seen(event.id):\n-        return ok()"}],
         }
-        with patch("app.services.guardian_service.AIService._can_use_gemini", return_value=False):
+        with patch("app.services.guardian_service.AIService.can_use_gemini", return_value=False):
             response = self.client.post("/api/guardian/review", json=payload, headers={"Authorization": f"Bearer {token}"})
         self.assertEqual(response.status_code, 200, response.text)
         body = response.json()
@@ -203,7 +203,7 @@ class GuardianIntegrationTests(unittest.TestCase):
 
         with _patch.object(promise_service, "preferred_model", return_value=LOCAL_MODEL), _patch.object(
             embedding_service, "preferred_model", return_value=LOCAL_MODEL
-        ), _patch.object(AIService, "_can_use_gemini", return_value=False):
+        ), _patch.object(AIService, "can_use_gemini", return_value=False):
             result = promise_service.resolve_promises(s, self.repo_id, AIService())
 
         self.assertEqual(result["newly_kept"], 1)
@@ -300,7 +300,7 @@ class GuardianIntegrationTests(unittest.TestCase):
         self._seed_more_prs()
         run_id = str(self.session.execute(text("INSERT INTO eval_runs (repo_id) VALUES (:r) RETURNING id"), {"r": self.repo_id}).scalar())
         self.session.commit()
-        with _patch.object(AIService, "_can_use_gemini", return_value=False), _patch.object(
+        with _patch.object(AIService, "can_use_gemini", return_value=False), _patch.object(
             embedding_service, "preferred_model", return_value=LOCAL_MODEL
         ):
             run_evaluation(self.session, self.repo_id, run_id)
@@ -362,7 +362,7 @@ class GuardianIntegrationTests(unittest.TestCase):
             "author": "carol",
             "files": [{"filename": "app/auth/session.py", "status": "modified", "patch": "@@ -1 +1 @@\n-TTL = 3600\n+TTL = 7200"}],
         }
-        with patch("app.services.guardian_service.AIService._can_use_gemini", return_value=False):
+        with patch("app.services.guardian_service.AIService.can_use_gemini", return_value=False):
             body = self.client.post("/api/guardian/review", json=payload, headers={"Authorization": f"Bearer {token}"}).json()
         self.assertEqual(body["verdict"], "heads_up")
         self.assertIn("Usually changes together", body["comment_markdown"])

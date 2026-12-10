@@ -117,8 +117,8 @@ def _confirm_with_ai(ai: AIService, pr_title: str, candidates: list[dict[str, An
         f"PR TITLE: {pr_title}\n"
         f"SENTENCES:\n{json.dumps([{'index': i, 'text': c['quote']} for i, c in enumerate(candidates)])}"
     )
-    raw = ai._call_gemini(prompt, temperature=0.0, max_output_tokens=2048, response_mime_type="application/json")
-    parsed = ai._extract_json_object(raw)
+    raw = ai.call_gemini(prompt, temperature=0.0, max_output_tokens=2048, response_mime_type="application/json")
+    parsed = ai.extract_json_object(raw)
     confirmed = []
     for item in parsed.get("promises") or []:
         try:
@@ -149,7 +149,7 @@ def extract_promises(
     if not candidates:
         return 0
     promises = candidates
-    if ai._can_use_gemini():
+    if ai.can_use_gemini():
         try:
             promises = _confirm_with_ai(ai, str(pr_detail.get("title") or ""), candidates)
         except Exception:
@@ -237,10 +237,10 @@ def resolve_promises(db: Session, repo_id: str, ai: AIService, *, max_ai_checks:
             continue
         score, pr = best
         confirmed, note = True, f"Similar to PR #{pr['github_pr_number']} (similarity {score:.2f})."
-        if ai._can_use_gemini() and ai_checks < max_ai_checks:
+        if ai.can_use_gemini() and ai_checks < max_ai_checks:
             ai_checks += 1
             try:
-                raw = ai._call_gemini(
+                raw = ai.call_gemini(
                     "Does the later pull request fulfil the earlier promise? Return STRICT JSON "
                     "{\"kept\": true|false, \"reason\": \"one sentence\"}.\n"
                     f"PROMISE: {promise['summary'] or promise['quote']}\n"
@@ -249,7 +249,7 @@ def resolve_promises(db: Session, repo_id: str, ai: AIService, *, max_ai_checks:
                     max_output_tokens=1024,
                     response_mime_type="application/json",
                 )
-                verdict = ai._extract_json_object(raw)
+                verdict = ai.extract_json_object(raw)
                 confirmed = bool(verdict.get("kept"))
                 note = str(verdict.get("reason") or note)[:300]
             except Exception:

@@ -231,11 +231,11 @@ class AISummaryTests(unittest.TestCase):
         self.assertEqual(self.service.summarize_pr(self.payload)["model"], "rule-based")
 
         self.service._gemini_enabled = True
-        with patch.object(AIService, "_can_use_gemini", return_value=True), patch.object(
+        with patch.object(AIService, "can_use_gemini", return_value=True), patch.object(
             AIService, "_gemini_summary_raw", side_effect=RuntimeError("quota")
         ):
             self.assertEqual(self.service.summarize_pr(self.payload)["model"], "fallback")
-        with patch.object(AIService, "_can_use_gemini", return_value=True), patch.object(
+        with patch.object(AIService, "can_use_gemini", return_value=True), patch.object(
             AIService, "_gemini_summary_raw", return_value='{"summary": "Adds enrollment APIs", "intent": "Let students enrol"}'
         ):
             self.assertEqual(self.service.summarize_pr(self.payload)["model"], settings.AI_MODEL)
