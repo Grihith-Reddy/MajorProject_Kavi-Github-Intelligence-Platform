@@ -117,7 +117,7 @@ class RequestSizeLimitMiddleware:
                 return
             if content_length > settings.MAX_REQUEST_BODY_BYTES:
                 response = JSONResponse(
-                    status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+                    status_code=413,  # HTTP_413_CONTENT_TOO_LARGE only exists in newer Starlette
                     content={"detail": "Request body too large"},
                 )
                 await response(scope, receive, send)
@@ -133,7 +133,7 @@ class RequestSizeLimitMiddleware:
             body_size += len(message.get("body", b""))
             if body_size > settings.MAX_REQUEST_BODY_BYTES:
                 response = JSONResponse(
-                    status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+                    status_code=413,  # HTTP_413_CONTENT_TOO_LARGE only exists in newer Starlette
                     content={"detail": "Request body too large"},
                 )
                 await response(scope, receive, send)
