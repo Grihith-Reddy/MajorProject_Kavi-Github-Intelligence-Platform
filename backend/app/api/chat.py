@@ -12,10 +12,9 @@ from sqlalchemy.orm import Session
 
 from app.core.access import assert_repo_access, is_uuid, upsert_user
 from app.core.audit import audit_log
-from app.core.database import get_db
+from app.core.database import SessionLocal, get_db
 from app.core.security import UserContext, get_current_user
 from app.services.ai_service import AIService, contains_no_file_claim
-from app.core.database import SessionLocal
 from app.services.agent_service import AgentUnavailable, RepoAgentTools, history_from_memory, run_agent
 from app.services.memory_service import (
     append_chat_message,
@@ -390,7 +389,6 @@ def chat_query(
         "answer": answer,
         "answer_structured": answer_structured,
         "sources": sources,
-        "context": sources,
         "mode": mode,
         "conversation_id": (conversation_payload or {}).get("id"),
         "conversation": conversation_payload,
