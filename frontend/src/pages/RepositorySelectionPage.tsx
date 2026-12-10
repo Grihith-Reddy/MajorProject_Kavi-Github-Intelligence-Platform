@@ -756,12 +756,7 @@ export function RepositorySelectionPage() {
                           disabled={isSyncing}
                           className={`repo-btn font-archivo ${canOpenChat ? 'repo-btn-dark' : 'repo-btn-outline'}`}
                         >
-                          {isSyncing ? (
-                            <>
-                              <RefreshCw size={14} style={{ animation: 'spin 1s linear infinite' }} />
-                              Syncing…
-                            </>
-                          ) : canOpenChat ? (
+                          {canOpenChat ? (
                             <>
                               Open Chat
                               <ArrowRight size={14} />
@@ -811,7 +806,6 @@ export function RepositorySelectionPage() {
         )}
 
         <style>{`
-          @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
         `}</style>
       </div>
     </>

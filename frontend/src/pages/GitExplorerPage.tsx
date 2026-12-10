@@ -237,9 +237,8 @@ function GraphView({ layout, selected, hovered, onHover, onSelect }: {
 }) {
   const focus = hovered ?? selected
   const laneX = layout.laneX
-  const scrollRef = useRef<HTMLDivElement>(null)
   return (
-    <div className="gx-graph-scroll" ref={scrollRef}>
+    <div className="gx-graph-scroll">
       <div className="gx-graph-body" style={{ gridTemplateColumns: `${layout.width}px minmax(0, 1fr)`, height: layout.height }}>
         <svg width={layout.width} height={layout.height} className="gx-svg" role="img" aria-label={`Branch graph of ${layout.rows.length} pull requests`}>
           <line x1={laneX(0)} y1={0} x2={laneX(0)} y2={layout.height} stroke="var(--kv-ink)" strokeWidth={2.2} strokeLinecap="round" />

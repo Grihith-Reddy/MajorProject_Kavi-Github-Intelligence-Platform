@@ -6,9 +6,9 @@ import { useApiClient } from '../../services/apiClient'
 import { rateMessage } from '../../services/chatService'
 
 /** Helpful / not helpful on an assistant answer. Clicking the active choice clears it. */
-export function AnswerFeedback({ messageId, initial = 0 }: { messageId: string; initial?: -1 | 0 | 1 }) {
+export function AnswerFeedback({ messageId }: { messageId: string }) {
   const api = useApiClient()
-  const [rating, setRating] = useState<-1 | 0 | 1>(initial)
+  const [rating, setRating] = useState<-1 | 0 | 1>(0)
   const [saving, setSaving] = useState(false)
 
   const choose = async (value: -1 | 1) => {

@@ -129,7 +129,6 @@ export function KnowledgeTimelinePage() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {monthlyActivity.map((item: any, i: number) => {
                     const ratio = Math.max(6, Math.round((Number(item.pr_count || 0) / maxMonthlyPrs) * 100))
-                    const bg = BAR_COLORS[i % BAR_COLORS.length]
                     return (
                       <article key={item.month} className="kv-lift" style={{ ...INNER_CARD }}>
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
@@ -138,7 +137,7 @@ export function KnowledgeTimelinePage() {
                         </div>
                         <div style={{ height: 8, borderRadius: 9999, background: 'var(--kv-mist)', overflow: 'hidden' }}>
                           <motion.div
-                            style={{ height: 8, borderRadius: 9999, background: bg === 'var(--kv-sand)' ? 'var(--kv-ink)' : 'var(--kv-ink)', opacity: 0.15 + (ratio / 100) * 0.85 }}
+                            style={{ height: 8, borderRadius: 9999, background: 'var(--kv-ink)', opacity: 0.15 + (ratio / 100) * 0.85 }}
                             initial={{ width: 0 }}
                             animate={{ width: `${ratio}%` }}
                             transition={{ duration: 0.6, ease: 'easeOut', delay: i * 0.04 }}
