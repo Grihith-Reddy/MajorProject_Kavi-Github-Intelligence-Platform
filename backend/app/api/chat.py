@@ -1023,6 +1023,7 @@ def _fetch_repo_overview_entries(db: Session, repo_id: str, limit: int = 20) -> 
             {"repo_id": repo_id, "limit": max(limit, 12)},
         ).mappings().all()
     except Exception:
+        db.rollback()  # an aborted transaction would make every later query in this request fail
         logger.exception("Repo overview retrieval failed")
         return []
 
@@ -1073,6 +1074,7 @@ def _build_sources_from_pr_metadata(
             },
         ).mappings().all()
     except Exception:
+        db.rollback()  # an aborted transaction would make every later query in this request fail
         logger.exception("PR metadata fallback retrieval failed")
         return []
 
