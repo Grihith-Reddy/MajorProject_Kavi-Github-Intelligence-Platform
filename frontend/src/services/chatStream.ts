@@ -1,4 +1,5 @@
 import type { ChatMode } from './chatService'
+import { API_BASE_URL } from './apiClient'
 
 export interface AgentTraceStep {
   id: string
@@ -28,7 +29,6 @@ interface StreamRequest {
   signal?: AbortSignal
 }
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api'
 
 /**
  * POST /chat/stream and dispatch Server-Sent Events as they arrive.
@@ -37,7 +37,7 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api
  */
 export async function streamChat(request: StreamRequest, handlers: ChatStreamHandlers): Promise<void> {
   const token = await request.getToken()
-  const response = await fetch(`${API_BASE}/chat/stream`, {
+  const response = await fetch(`${API_BASE_URL}/chat/stream`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

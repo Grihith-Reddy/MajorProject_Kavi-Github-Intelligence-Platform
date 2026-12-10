@@ -13,9 +13,9 @@ import { getApiErrorMessage } from '../utils/errors'
 import { getRepositoryStatus } from '../services/githubService'
 import { listKnowledgeEntries, listKnowledgeFiles } from '../services/knowledgeService'
 import { ChatWorkspace } from '../features/chat/workspace/ChatWorkspace'
-import { ACTIVE_REPO_STORAGE_KEY, defaultMessages, getChatStorageKey, readStoredRepoId, resolveChatMode, resolveUserDisplayName } from '../features/chat/workspace/chatHelpers'
+import { defaultMessages, getChatStorageKey, readStoredRepoId, resolveChatMode, resolveUserDisplayName } from '../features/chat/workspace/chatHelpers'
 import { type ChatEntry, type ChatQueryResponse, type ChatSource, type StructuredAnswer } from '../features/chat/workspace/chatTypes'
-import { asRepoId } from '../utils/repoId'
+import { asRepoId, storeRepoId } from '../utils/repoId'
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
@@ -52,11 +52,7 @@ export function ChatPage() {
   useEffect(() => {
     if (!queryRepoId) return
     setStoredRepoId(queryRepoId)
-    try {
-      window.localStorage.setItem(ACTIVE_REPO_STORAGE_KEY, queryRepoId)
-    } catch {
-      // Ignore localStorage write errors in restricted browser environments.
-    }
+    storeRepoId(queryRepoId)
   }, [queryRepoId])
 
   useEffect(() => {

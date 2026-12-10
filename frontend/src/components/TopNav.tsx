@@ -6,7 +6,7 @@ import { LogIn, LogOut } from 'lucide-react'
 import { useAuth } from '../features/auth/useAuth'
 import { MobileHeaderMenu, MobileNav } from './MobileNav'
 import { KaviMark } from './KaviMark'
-import { ACTIVE_REPO_STORAGE_KEY, asRepoId, readStoredRepoId } from '../utils/repoId'
+import { asRepoId, readStoredRepoId, storeRepoId } from '../utils/repoId'
 
 const navItems = [
   { to: '/chat', label: 'Chat' },
@@ -43,11 +43,7 @@ export function TopNav() {
     const queryRepoId = asRepoId(new URLSearchParams(location.search).get('repoId'))
     if (!queryRepoId) return
     setStoredRepoId(queryRepoId)
-    try {
-      window.localStorage.setItem(ACTIVE_REPO_STORAGE_KEY, queryRepoId)
-    } catch {
-      // Ignore write failures in private browsing modes or restricted environments.
-    }
+    storeRepoId(queryRepoId)
   }, [location.search])
 
   const resolveNavTarget = (path: string) => {

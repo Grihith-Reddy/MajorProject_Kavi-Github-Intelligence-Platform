@@ -1,4 +1,5 @@
 import { AxiosInstance } from 'axios'
+import { API_BASE_URL } from './apiClient'
 
 export interface RepositoryTreeFile {
   path: string
@@ -88,8 +89,7 @@ export const getGuardianWorkflow = async (api: AxiosInstance) => {
 }
 
 export const apiOrigin = (): string => {
-  const base = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api'
-  return base.replace(/\/api\/?$/, '')
+  return API_BASE_URL.replace(/\/api\/?$/, '')
 }
 
 // ── Promise Tracker ────────────────────────────────────────────────────────
