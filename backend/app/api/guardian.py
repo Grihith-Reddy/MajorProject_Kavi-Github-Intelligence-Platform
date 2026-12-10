@@ -79,9 +79,9 @@ def guardian_sync(
         repo_full_name=str(repo["full_name"]),
     )
     if settings.INLINE_SYNC_WORKER:
-        from app.api.ingestion import _run_job_inline
+        from app.workers.ingestion_worker import process_job_by_id  # lazy: keeps the worker out of API startup
 
-        background_tasks.add_task(_run_job_inline, str(job["id"]))
+        background_tasks.add_task(process_job_by_id, str(job["id"]))
     audit_log("guardian.sync.queued", repo_id=principal.repo_id, job_id=str(job["id"]))
     return {"status": "queued", "job_id": str(job["id"])}
 
