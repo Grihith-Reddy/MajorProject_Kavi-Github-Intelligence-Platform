@@ -9,7 +9,7 @@ from fastapi import HTTPException
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.core.access import grant_repository_access
+from app.core.access import grant_repository_access, revoke_repository_access
 from app.core.audit import audit_log
 from app.core.settings import settings
 from app.services.ai_service import AIService
@@ -514,7 +514,12 @@ def sync_repository(
             logger.debug("Progress callback failed", exc_info=True)
 
     _report(phase="connecting", processed=0, total=0)
-    repo = github.get_repository(repo_full_name)
+    try:
+        repo = github.get_repository(repo_full_name)
+    except HTTPException as exc:
+        if github_account_id and exc.status_code in (403, 404):
+            revoke_repository_access(db, repo_full_name, github_account_id)
+        raise
     repo_id = _upsert_repository(db, repo, github_account_id)
     if github_account_id:
         grant_repository_access(db, repo_id, github_account_id)
