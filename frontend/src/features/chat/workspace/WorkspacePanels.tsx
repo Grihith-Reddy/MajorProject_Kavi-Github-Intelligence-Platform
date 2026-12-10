@@ -4,7 +4,9 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { Link } from 'react-router-dom'
 import { AlertCircle, ArrowRight, FolderGit2, GitPullRequest, X } from 'lucide-react'
 import { WORKSPACE_PANEL_ITEMS, splitFilePath } from './chatHelpers'
-import { type WorkspaceOverlayProps, type WorkspacePanelId } from './chatTypes'
+import { type KnowledgeEntryRow, type WorkspaceOverlayProps, type WorkspacePanelId } from './chatTypes'
+
+type ReferencedEntry = KnowledgeEntryRow & { pr_number?: number; pr?: number; title?: string; excerpt?: string }
 
 // ─── Icon rail ────────────────────────────────────────────────────────────────
 
@@ -202,7 +204,8 @@ export function WorkspaceOverlayPanel({
   onNavigate,
   historyNode,
 }: WorkspaceOverlayProps & { panel: WorkspacePanelId }) {
-  const referencedEntries = (entries.length ? entries : (chatSources as any[])).slice(0, 7)
+  // Knowledge rows, or the sources of the last answer when the repository has none yet.
+  const referencedEntries: ReferencedEntry[] = (entries.length ? entries : (chatSources as ReferencedEntry[])).slice(0, 7)
   const shortRepo = repositoryName.includes('/') ? repositoryName.split('/').pop() ?? repositoryName : repositoryName
 
   const pillStyle: React.CSSProperties = { fontFamily: "'Gabarito', sans-serif", fontSize: 11, border: '1px solid var(--kv-line)', borderRadius: 9999, padding: '3px 10px', color: 'rgb(var(--kv-ink-rgb) / 0.55)', background: 'var(--kv-surface)' }
@@ -254,7 +257,7 @@ export function WorkspaceOverlayPanel({
         <p style={{ fontFamily: "'Archivo', sans-serif", fontSize: 13, color: 'rgb(var(--kv-ink-rgb) / 0.5)' }}>Loading pull requests…</p>
       ) : entriesError ? (
         <p style={{ fontFamily: "'Archivo', sans-serif", fontSize: 13, color: 'var(--kv-danger-ink)', display: 'flex', alignItems: 'center', gap: 4 }}><AlertCircle size={12} /> Unable to load PR context.</p>
-      ) : referencedEntries.length ? referencedEntries.map((entry: any, i: number) => {
+      ) : referencedEntries.length ? referencedEntries.map((entry, i) => {
         const prNumber = entry?.pr_number ?? entry?.github_pr_number ?? entry?.pr ?? '?'
         const title = entry?.pr_title ?? entry?.title ?? 'Untitled pull request'
         const summary = entry?.intent ?? entry?.summary ?? entry?.excerpt ?? 'No summary available.'
@@ -276,7 +279,7 @@ export function WorkspaceOverlayPanel({
         <p style={{ fontFamily: "'Archivo', sans-serif", fontSize: 13, color: 'rgb(var(--kv-ink-rgb) / 0.5)' }}>Loading files…</p>
       ) : filesError ? (
         <p style={{ fontFamily: "'Archivo', sans-serif", fontSize: 13, color: 'var(--kv-danger-ink)', display: 'flex', alignItems: 'center', gap: 4 }}><AlertCircle size={12} /> Unable to load files.</p>
-      ) : files.length ? files.slice(0, 14).map((file: any) => {
+      ) : files.length ? files.slice(0, 14).map((file) => {
         const { fileName, directory } = splitFilePath(file.file_path)
         return (
           <Link key={file.file_path} to={`/file?repoId=${repoId}&path=${encodeURIComponent(file.file_path)}`} onClick={onNavigate} style={{ display: 'block', ...cardStyle, textDecoration: 'none' }}>

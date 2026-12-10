@@ -47,7 +47,7 @@ export function KnowledgeTimelinePage() {
   const milestones = Array.isArray(data?.milestones) ? data.milestones : []
   const topFiles = Array.isArray(data?.top_files) ? data.top_files : []
   const contributors = Array.isArray(data?.contributors) ? data.contributors : []
-  const maxMonthlyPrs = Math.max(...monthlyActivity.map((item: any) => Number(item.pr_count || 0)), 1)
+  const maxMonthlyPrs = Math.max(...monthlyActivity.map((item) => Number(item.pr_count || 0)), 1)
 
   return (
     <>
@@ -126,7 +126,7 @@ export function KnowledgeTimelinePage() {
               </div>
               {monthlyActivity.length ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {monthlyActivity.map((item: any, i: number) => {
+                  {monthlyActivity.map((item, i) => {
                     const ratio = Math.max(6, Math.round((Number(item.pr_count || 0) / maxMonthlyPrs) * 100))
                     return (
                       <article key={item.month} className="kv-lift" style={{ ...INNER_CARD }}>
@@ -155,7 +155,7 @@ export function KnowledgeTimelinePage() {
             <div className="tl-grid tl-main">
               {/* Milestones */}
               <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                {milestones.length ? milestones.map((item: any, index: number) => (
+                {milestones.length ? milestones.map((item, index) => (
                   <motion.article
                     key={item.id ?? index}
                     className="tl-main-card"
@@ -188,7 +188,7 @@ export function KnowledgeTimelinePage() {
                 <section className="tl-side-card" style={{ ...CARD, padding: '20px 24px' }}>
                   <p style={{ ...EYEBROW }}>Top Changed Files</p>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4 }}>
-                    {topFiles.slice(0, 8).map((item: any, i: number) => (
+                    {topFiles.slice(0, 8).map((item, i) => (
                       <article key={item.file_path} className="kv-lift" style={{ ...INNER_CARD, background: `color-mix(in srgb, ${BAR_COLORS[i % BAR_COLORS.length]} 40%, transparent)`, border: '1px solid rgb(var(--kv-ink-rgb) / 0.06)' }}>
                         <p style={{ fontFamily: "'Archivo', sans-serif", fontSize: 13, fontWeight: 600, color: 'var(--kv-ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.file_path}</p>
                         <p style={{ fontFamily: "'Gabarito', sans-serif", fontSize: 12, color: 'rgb(var(--kv-ink-rgb) / 0.5)', marginTop: 2 }}>{item.change_count} references</p>
@@ -202,7 +202,7 @@ export function KnowledgeTimelinePage() {
                 <section className="tl-side-card" style={{ ...CARD, padding: '20px 24px' }}>
                   <p style={{ ...EYEBROW }}>Top Contributors</p>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4 }}>
-                    {contributors.slice(0, 8).map((item: any) => (
+                    {contributors.slice(0, 8).map((item) => (
                       <article key={item.author_login} className="kv-lift" style={{ ...INNER_CARD }}>
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                           <p style={{ fontFamily: "'Archivo', sans-serif", fontSize: 13, fontWeight: 600, color: 'var(--kv-ink)' }}>{item.author_login}</p>

@@ -52,7 +52,7 @@ export function LoginPage() {
 
   const clearError = () => setError(null)
 
-  const friendlyError = (code: string) => {
+  const friendlyError = (code: string | undefined) => {
     switch (code) {
       case 'auth/user-not-found':
       case 'auth/wrong-password':
@@ -86,8 +86,8 @@ export function LoginPage() {
         await createUserWithEmailAndPassword(firebaseAuth, email, password)
         navigate(returnTo || '/connect-github', { replace: true })
       }
-    } catch (err: any) {
-      setError(friendlyError(err.code))
+    } catch (err) {
+      setError(friendlyError((err as { code?: string }).code))
     } finally {
       setLoading(false)
     }
@@ -99,8 +99,8 @@ export function LoginPage() {
     try {
       await signInWithPopup(firebaseAuth, googleProvider)
       navigate(returnTo || '/repositories', { replace: true })
-    } catch (err: any) {
-      setError(friendlyError(err.code))
+    } catch (err) {
+      setError(friendlyError((err as { code?: string }).code))
     } finally {
       setGoogleLoading(false)
     }

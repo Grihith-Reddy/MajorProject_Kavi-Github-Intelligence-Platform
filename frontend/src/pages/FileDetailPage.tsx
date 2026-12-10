@@ -23,7 +23,7 @@ export function FileDetailPage() {
   const repoId = asRepoId(searchParams.get('repoId'))
   const filePath = searchParams.get('path')
 
-  const { data, error, loading } = useAsync<any>(
+  const { data, error, loading } = useAsync(
     () => (repoId && filePath ? getFileDetails(api, repoId, filePath) : Promise.resolve(null)),
     [api, repoId, filePath]
   )
@@ -39,7 +39,7 @@ export function FileDetailPage() {
     )
   }
 
-  const entries = (data?.entries ?? []) as Array<Record<string, any>>
+  const entries = data?.entries ?? []
   const primary = entries[0]
   const fileName = filePath.split('/').pop() ?? filePath
 

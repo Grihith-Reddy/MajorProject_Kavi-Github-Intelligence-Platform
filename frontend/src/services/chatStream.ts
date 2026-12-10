@@ -77,8 +77,18 @@ export async function streamChat(request: StreamRequest, handlers: ChatStreamHan
       return
     }
     switch (eventName) {
-      case 'meta': handlers.onMeta?.(data as never); break
-      case 'step': handlers.onStep?.(data as unknown as AgentTraceStep); break
+      case 'meta': {
+        const conversation = data.conversation as { id?: unknown } | null | undefined
+        handlers.onMeta?.({
+          conversation: conversation && typeof conversation.id === 'string' ? { id: conversation.id } : null,
+          mode: data.mode === 'repo_overview' ? 'repo_overview' : 'default',
+        })
+        break
+      }
+      case 'step':
+        // Only well-formed steps reach the trace UI.
+        if (typeof data.id === 'string' && typeof data.tool === 'string') handlers.onStep?.(data as unknown as AgentTraceStep)
+        break
       case 'note': handlers.onNote?.(String(data.text ?? '')); break
       case 'token': handlers.onToken?.(String(data.text ?? '')); break
       case 'legacy': handlers.onLegacy?.(data); break
