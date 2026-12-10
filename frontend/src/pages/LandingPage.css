@@ -46,7 +46,14 @@
 .k-header-inner.on .k-theme-btn:hover { background: rgb(var(--kv-ink-rgb) / 0.06); }
 @media (max-width: 768px) { .k-theme-btn { width: 36px; height: 36px; } }
 .k-nav { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 4px; pointer-events: none; }
-@media (max-width: 768px) { .k-nav { display: none; } }
+/* Below 1200px the centred nav no longer clears the buttons on the right: let it take the space
+   between the logo and the buttons instead, and hide it once six links cannot fit (phones and
+   tablets scroll the page instead). */
+@media (max-width: 1200px) {
+  .k-nav { position: static; flex: 1; min-width: 0; gap: 0; }
+  .k-nav-link { padding: 8px 12px; font-size: 16px; white-space: nowrap; }
+}
+@media (max-width: 1024px) { .k-nav { display: none; } }
 .k-nav-link { pointer-events: auto; padding: 8px 20px; border-radius: 9999px; font-family: 'Archivo', sans-serif; font-size: 18px; font-weight: 500; color: #fff; background: transparent; border: none; cursor: pointer; text-decoration: none; transition: background 0.15s, color 0.25s ease; }
 .k-nav-link:hover { background: rgb(var(--kv-veil-rgb) / 0.15); }
 .k-header-inner.on .k-nav-link { color: var(--kv-ink); }
