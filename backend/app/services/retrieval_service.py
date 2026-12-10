@@ -13,7 +13,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.security import UserContext
-from app.services.ai_service import AIService
+from app.services.ai_service import AIService, code_language
 from app.services.embedding_service import reciprocal_rank_fusion, semantic_search
 from app.services.github_service import github_for_user
 from app.services import repo_stats
@@ -357,7 +357,7 @@ def _build_requested_file_answer(requested_path: str, resolution: dict[str, Any]
             {
                 "title": file_path.rsplit("/", 1)[-1],
                 "description": "Exact file contents fetched from the connected GitHub repository.",
-                "language": ai_service._infer_language_from_path(file_path),
+                "language": code_language(file_path),
                 "code": content,
                 "file_path": file_path,
                 "start_line": 1,

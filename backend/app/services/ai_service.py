@@ -135,6 +135,20 @@ def contains_no_file_claim(text_value: str | None) -> bool:
     return any(phrase in lowered for phrase in phrases)
 
 
+_CODE_LANGUAGES = {
+    ".py": "python", ".ts": "typescript", ".tsx": "tsx", ".js": "javascript", ".jsx": "jsx",
+    ".java": "java", ".go": "go", ".rs": "rust", ".cs": "csharp", ".sql": "sql", ".sh": "bash",
+    ".html": "html", ".css": "css", ".yaml": "yaml", ".yml": "yaml", ".json": "json",
+}
+
+
+def code_language(file_path: str | None) -> str:
+    """Syntax-highlighting language for a file path; "text" when unknown."""
+    lowered = str(file_path or "").lower()
+    dot = lowered.rfind(".")
+    return _CODE_LANGUAGES.get(lowered[dot:], "text") if dot > lowered.rfind("/") else "text"
+
+
 class AIService(GeminiClient):
 
     def summarize_pr(self, pr_payload: dict[str, Any]) -> dict[str, Any]:
@@ -463,40 +477,6 @@ class AIService(GeminiClient):
             if len(terms) >= limit:
                 break
         return terms
-
-    def _infer_language_from_path(self, file_path: str | None) -> str:
-        lowered = str(file_path or "").lower()
-        if lowered.endswith(".py"):
-            return "python"
-        if lowered.endswith(".ts"):
-            return "typescript"
-        if lowered.endswith(".tsx"):
-            return "tsx"
-        if lowered.endswith(".js"):
-            return "javascript"
-        if lowered.endswith(".jsx"):
-            return "jsx"
-        if lowered.endswith(".java"):
-            return "java"
-        if lowered.endswith(".go"):
-            return "go"
-        if lowered.endswith(".rs"):
-            return "rust"
-        if lowered.endswith(".cs"):
-            return "csharp"
-        if lowered.endswith(".sql"):
-            return "sql"
-        if lowered.endswith(".sh"):
-            return "bash"
-        if lowered.endswith(".html"):
-            return "html"
-        if lowered.endswith(".css"):
-            return "css"
-        if lowered.endswith(".yaml") or lowered.endswith(".yml"):
-            return "yaml"
-        if lowered.endswith(".json"):
-            return "json"
-        return "text"
 
     def _infer_requested_language(self, query: str) -> str:
         lowered = str(query or "").lower()
@@ -1150,7 +1130,7 @@ class AIService(GeminiClient):
                 {
                     "title": f"{self._file_name_from_path(file_path)} preview",
                     "description": "Repository preview extracted from current file context.",
-                    "language": self._infer_language_from_path(file_path),
+                    "language": code_language(file_path),
                     "code": snippet_code,
                     "file_path": file_path,
                     "start_line": start_line,
@@ -1171,7 +1151,7 @@ class AIService(GeminiClient):
                     {
                         "title": f"{self._file_name_from_path(file_path)} reference",
                         "description": note or "Code reference is available, but line excerpt was not indexed.",
-                        "language": self._infer_language_from_path(file_path),
+                        "language": code_language(file_path),
                         "code": f"// Code preview not available for {file_path}. Ask for that file path to fetch a live snippet.",
                         "file_path": file_path,
                         "start_line": self._to_int_or_none(ref.get("start_line")),
@@ -1204,7 +1184,7 @@ class AIService(GeminiClient):
                 file_path = str(item.get("file_path") or "").strip()[:260]
                 language = str(item.get("language") or "").strip().lower()
                 if not language:
-                    language = self._infer_language_from_path(file_path)
+                    language = code_language(file_path)
                 source = str(item.get("source") or "").strip().lower()
                 if source not in {"repository", "generated"}:
                     source = "generated" if generation_requested else "repository"
