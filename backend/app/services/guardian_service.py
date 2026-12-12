@@ -138,7 +138,7 @@ def matching_promises(db: Session, repo_id: str, pr: dict[str, Any]) -> list[dic
 
 def _judge_with_ai(pr: dict[str, Any], candidates: list[dict[str, Any]], promises: list[dict[str, Any]]) -> dict[str, Any] | None:
     ai = AIService()
-    if not ai._can_use_gemini() or not candidates:
+    if not ai.can_use_gemini() or not candidates:
         return None
     diff = [
         {"file": f.get("filename"), "status": f.get("status"), "patch": _clip(f.get("patch"), 1500)}
@@ -171,8 +171,8 @@ def _judge_with_ai(pr: dict[str, Any], candidates: list[dict[str, Any]], promise
         f"OPEN_PROMISES:\n{json.dumps([{'promise': p.get('summary') or p.get('quote'), 'made_in_pr': p.get('github_pr_number')} for p in promises], default=str)}"
     )
     try:
-        raw = ai._call_gemini(prompt, temperature=0.1, max_output_tokens=2560, response_mime_type="application/json")
-        parsed = ai._extract_json_object(raw)
+        raw = ai.call_gemini(prompt, temperature=0.1, max_output_tokens=2560, response_mime_type="application/json")
+        parsed = ai.extract_json_object(raw)
     except Exception:
         logger.warning("Guardian AI judgement failed; using history-only review", exc_info=True)
         return None

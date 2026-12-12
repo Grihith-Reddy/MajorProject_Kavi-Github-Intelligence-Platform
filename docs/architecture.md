@@ -1,4 +1,4 @@
-﻿# KAVI Architecture
+# KAVI Architecture
 
 ## Overview
 KAVI is a Developer Experience platform that captures the intent behind code changes. It ingests pull requests from GitHub, distills the WHY into structured knowledge entries, and serves evidence-grounded answers with persistent multi-turn memory.
@@ -22,7 +22,7 @@ KAVI is a Developer Experience platform that captures the intent behind code cha
 - Commits, comments, and reviews are grouped under each PR.
 - For each PR, KAVI:
   - Fetches metadata and discussions.
-  - Generates a summary using Gemini (single call per PR).
+  - Generates a summary using Gemini (single call per PR; a summary written while Gemini was unavailable is redone on the next sync).
   - Stores knowledge entries and file mappings.
 - File mappings store approximate line ranges derived from diff hunks (no full code).
 
@@ -33,6 +33,8 @@ KAVI is a Developer Experience platform that captures the intent behind code cha
 - Real-time chat includes AI generation, but repository claims are constrained to retrieved evidence.
 
 ## Scalability & Extensibility
-- Modular services allow expansion to IDE plugins, private repos, and knowledge graphs.
-- Ingestion can be moved to background workers without changing API contracts.
-- Full-text search can evolve into vector search or hybrid retrieval.
+- Sync runs as queued jobs (`sync_jobs`): inline in the API process on the free plan, or in the standalone worker (`app/workers/ingestion_worker.py`). Jobs are incremental and resumable.
+- Retrieval is hybrid: keyword/path matching, PostgreSQL full-text search and Gemini embeddings, fused with Reciprocal Rank Fusion.
+- Chat runs a tool-using Gemini agent that streams its answer (`/chat/stream`); the classic pipeline answers when the agent is unavailable.
+- Guardian (a GitHub Action) reviews new pull requests against past decisions, and an MCP endpoint lets editor agents query the same memory.
+- See `docs/kavi-2.0.md` for how each of these works.

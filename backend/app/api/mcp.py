@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.core.access import assert_repo_access
 from app.core.audit import audit_log
 from app.core.database import get_db
+from app.core.inflight import ai_slots
 from app.core.security import UserContext
 from app.core.tokens import TokenPrincipal, require_token
 from app.services.agent_service import AgentUnavailable, RepoAgentTools, run_agent
@@ -81,7 +82,8 @@ def mcp_ask(payload: AskRequest, principal: TokenPrincipal = Depends(require_tok
             steps.append(f"{data.get('label')} → {data.get('summary') or data.get('status')}")
 
     try:
-        result = run_agent(payload.question, tools=tools, history=[], memory_note=None, emit=_emit)
+        with ai_slots.hold(principal.auth0_sub):
+            result = run_agent(payload.question, tools=tools, history=[], memory_note=None, emit=_emit)
     except AgentUnavailable as exc:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="The AI provider is unavailable right now. Try again shortly.") from exc
     audit_log("mcp.ask.completed", user_id=principal.user_id, repo=payload.repo, steps=len(steps))

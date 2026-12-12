@@ -1,14 +1,12 @@
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from pydantic import BaseModel, Field
-from sqlalchemy.exc import ProgrammingError
 from sqlalchemy.orm import Session
 
 from app.core.access import assert_repo_access, is_uuid, require_github_account, require_user_id
 from app.core.audit import audit_log
 from app.core.database import get_db
 from app.core.security import UserContext, decrypt_token, get_current_user
-from app.services.ingestion_service import sync_repository
 from app.core.settings import settings
 from app.services.sync_jobs import enqueue_sync_job, get_latest_sync_job_for_repo, get_sync_job_for_user
 
@@ -35,51 +33,20 @@ def _run_job_inline(job_id: str) -> None:
 def sync_repo(
     payload: SyncRequest,
     background_tasks: BackgroundTasks,
-    wait: bool = Query(False),
     current_user: UserContext = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     user_id = require_user_id(db, current_user.sub)
     gh_account = require_github_account(db, user_id)
-    token = decrypt_token(gh_account["access_token_encrypted"])
+    decrypt_token(gh_account["access_token_encrypted"])  # fail early (409) if the stored GitHub token is unusable
 
-    if wait:
-        result = sync_repository(
-            db, payload.repo_full_name, token, gh_account["id"], full_resync=payload.full_resync
-        )
-        audit_log(
-            "repository.sync.request.completed",
-            user_id=user_id,
-            github_account_id=gh_account["id"],
-            repo_full_name=payload.repo_full_name,
-            repo_id=result["repo_id"],
-            synced_prs=result.get("synced_prs", 0),
-        )
-        return {"status": "completed", **result}
-
-    try:
-        job = enqueue_sync_job(
-            db,
-            user_id=user_id,
-            github_account_id=gh_account["id"],
-            repo_full_name=payload.repo_full_name,
-            full_resync=payload.full_resync,
-        )
-    except ProgrammingError as exc:
-        db.rollback()
-        if "sync_jobs" in str(exc).lower() and "does not exist" in str(exc).lower():
-            # Legacy DB without sync_jobs migration: fallback to synchronous sync.
-            result = sync_repository(db, payload.repo_full_name, token, gh_account["id"])
-            audit_log(
-                "repository.sync.request.completed.fallback",
-                user_id=user_id,
-                github_account_id=gh_account["id"],
-                repo_full_name=payload.repo_full_name,
-                repo_id=result["repo_id"],
-                synced_prs=result.get("synced_prs", 0),
-            )
-            return {"status": "completed", "queue_unavailable": True, **result}
-        raise
+    job = enqueue_sync_job(
+        db,
+        user_id=user_id,
+        github_account_id=gh_account["id"],
+        repo_full_name=payload.repo_full_name,
+        full_resync=payload.full_resync,
+    )
 
     audit_log(
         "repository.sync.request.queued",

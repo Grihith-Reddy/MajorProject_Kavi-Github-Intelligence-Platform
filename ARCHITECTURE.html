@@ -185,7 +185,7 @@ flowchart TB
 </pre></div>
       <table>
         <tr><th>Expensive route (12/min)</th><th>Why</th></tr>
-        <tr><td><code>/api/chat/query</code>, <code>/api/chat/stream</code>, <code>/api/mcp/ask</code></td><td>Each call runs the Gemini agent</td></tr>
+        <tr><td><code>/api/chat/query</code>, <code>/api/chat/stream</code>, <code>/api/mcp/ask</code></td><td>Each call spends Gemini quota (the agent, or the classic answer pipeline)</td></tr>
         <tr><td><code>/api/ingestion/repositories/sync</code>, <code>/api/guardian/sync</code></td><td>Starts a GitHub crawl and AI summaries</td></tr>
         <tr><td><code>/api/guardian/review</code>, <code>…/quality/run</code></td><td>AI judging and evaluation runs</td></tr>
       </table>
@@ -520,7 +520,7 @@ flowchart TB
         <tr><td>Auth, encryption, PKCE state</td><td><code>backend/app/core/security.py</code>, <code>core/tokens.py</code>, <code>core/access.py</code></td></tr>
         <tr><td>Routes</td><td><code>backend/app/api/</code> auth · github · ingestion · knowledge · chat · insights · guardian · mcp</td></tr>
         <tr><td>Sync</td><td><code>services/ingestion_service.py</code>, <code>services/sync_jobs.py</code>, <code>workers/ingestion_worker.py</code></td></tr>
-        <tr><td>AI</td><td><code>services/ai_service.py</code>, <code>services/agent_service.py</code>, <code>services/embedding_service.py</code></td></tr>
+        <tr><td>AI</td><td><code>services/gemini_client.py</code>, <code>services/ai_service.py</code>, <code>services/agent_service.py</code>, <code>services/retrieval_service.py</code>, <code>services/embedding_service.py</code></td></tr>
         <tr><td>Features</td><td><code>why_service.py</code>, <code>promise_service.py</code>, <code>map_service.py</code>, <code>guardian_service.py</code>, <code>impact_service.py</code>, <code>eval_service.py</code>, <code>memory_service.py</code></td></tr>
         <tr><td>Schema</td><td><code>database/schema.sql</code>, <code>database/migrations/001–006</code></td></tr>
         <tr><td>Frontend shell</td><td><code>frontend/src/main.tsx</code>, <code>app/App.tsx</code>, <code>components/</code></td></tr>

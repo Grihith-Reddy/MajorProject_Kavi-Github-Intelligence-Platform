@@ -14,7 +14,9 @@ import {
   type PersonalToken,
 } from '../../services/insightsService'
 import { getApiErrorMessage } from '../../utils/errors'
+import { formatDay } from '../../utils/format'
 import { useToast } from '../toast/toastContext'
+import './IntegrationsSection.css'
 
 function useCopy() {
   const toast = useToast()
@@ -124,7 +126,6 @@ export function IntegrationsSection() {
 
   return (
     <section className="int-section" aria-labelledby="integrations-heading">
-      <style>{INTEGRATIONS_CSS}</style>
       <div className="int-head">
         <p className="kv-eyebrow">Integrations</p>
         <h2 id="integrations-heading" className="int-h2 kv-balance">Put KAVI’s memory where the work happens.</h2>
@@ -251,7 +252,7 @@ export function IntegrationsSection() {
                       <div className="int-token-meta">
                         <span className="int-token-name">{token.scope === 'guardian' ? token.repo_full_name ?? 'Guardian' : 'Editor (MCP)'}</span>
                         <span className="int-token-sub kv-num">
-                          {token.token_prefix}… · {token.last_used_at ? `used ${new Date(token.last_used_at).toLocaleDateString()}` : 'never used'}
+                          {token.token_prefix}… · {token.last_used_at ? `used ${formatDay(token.last_used_at)}` : 'never used'}
                         </span>
                       </div>
                       <button type="button" className="kv-icon-btn" onClick={() => revoke(token)} disabled={busy === token.id} aria-label="Revoke token" title="Revoke">
@@ -269,51 +270,3 @@ export function IntegrationsSection() {
   )
 }
 
-const INTEGRATIONS_CSS = `
-.int-section { display: flex; flex-direction: column; gap: 14px; margin-top: 8px; }
-.int-head { padding: 8px 4px 0; }
-.int-h2 { font-family: var(--kv-font-read); font-size: clamp(24px, 3.4vw, 36px); font-weight: 600; letter-spacing: -0.025em; color: var(--kv-ink); line-height: 1.1; margin-top: 6px; max-width: 18ch; }
-.int-error { border-radius: 16px; background: var(--kv-danger-bg); color: var(--kv-danger-ink); padding: 12px 16px; font-family: var(--kv-font-read); font-size: 14px; }
-.int-grid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-.int-side { display: flex; flex-direction: column; gap: 16px; }
-.int-card { border-radius: 28px; padding: 28px; transition: transform 0.3s var(--kv-spring), box-shadow 0.3s ease; }
-.int-card:hover { transform: translateY(-3px); box-shadow: 0 18px 40px rgb(var(--kv-shadow-rgb) / 0.08); }
-.int-token-list li { transition: border-color 0.15s ease; }
-.int-token-list li:hover { border-color: var(--kv-line-strong); }
-.int-guardian { background: var(--kv-peach); }
-.int-mcp { background: var(--kv-ice); }
-.int-tokens { background: var(--kv-mist); border: 1px solid var(--kv-line); padding: 20px 22px; }
-.int-card-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
-.int-icon { width: 44px; height: 44px; border-radius: 14px; background: rgb(var(--kv-ink-rgb) / 0.1); display: inline-flex; align-items: center; justify-content: center; color: var(--kv-ink); }
-.int-h3 { font-family: var(--kv-font-read); font-size: 22px; font-weight: 600; letter-spacing: -0.015em; color: var(--kv-ink); margin-bottom: 6px; }
-.int-lede { font-family: var(--kv-font-read); font-size: 14px; line-height: 1.6; color: rgb(var(--kv-ink-rgb) / 0.7); max-width: 60ch; margin-bottom: 20px; }
-.int-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 18px; }
-.int-step { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 14px; position: relative; }
-.int-step:not(:last-child)::after { content: ''; position: absolute; left: 13.5px; top: 32px; bottom: -14px; width: 1px; background: rgb(var(--kv-ink-rgb) / 0.14); }
-.int-step-index { width: 28px; height: 28px; border-radius: 9999px; background: rgb(var(--kv-veil-rgb) / 0.7); border: 1px solid rgb(var(--kv-ink-rgb) / 0.16); display: inline-flex; align-items: center; justify-content: center; font-family: var(--kv-font-label); font-size: 13px; font-weight: 600; color: var(--kv-ink); }
-.int-step.is-done .int-step-index { background: var(--kv-solid); border-color: var(--kv-solid); color: var(--kv-on-solid); }
-.int-step-body { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding-top: 3px; }
-.int-step-title { font-family: var(--kv-font-read); font-size: 15px; font-weight: 600; color: var(--kv-ink); }
-.int-row { display: flex; gap: 8px; align-items: center; }
-.int-row .kv-select { flex: 1; min-width: 0; }
-.int-row .kv-btn { flex-shrink: 0; }
-.int-reveal { display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
-.int-muted { font-family: var(--kv-font-read); font-size: 13px; line-height: 1.55; color: rgb(var(--kv-ink-rgb) / 0.65); }
-.int-muted code, .int-step-body code { font-family: var(--kv-font-mono); font-size: 12px; background: rgb(var(--kv-veil-rgb) / 0.65); padding: 1px 6px; border-radius: 6px; }
-.int-link { display: inline-flex; align-items: center; gap: 4px; font-family: var(--kv-font-label); font-size: 13px; font-weight: 600; color: var(--kv-ink); text-decoration: none; width: fit-content; border-bottom: 1px solid rgb(var(--kv-ink-rgb) / 0.25); }
-.int-link:hover { border-bottom-color: var(--kv-ink); }
-.int-details summary { cursor: pointer; font-family: var(--kv-font-label); font-size: 13px; font-weight: 600; color: var(--kv-ink); margin: 4px 0 8px; }
-.int-skeleton { height: 120px; border-radius: 14px; background: rgb(var(--kv-veil-rgb) / 0.5); position: relative; overflow: hidden; }
-.int-skeleton::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgb(var(--kv-veil-rgb) / 0.7), transparent); animation: wl-shimmer 1.4s infinite; }
-@keyframes wl-shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
-.int-token-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.int-token-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--kv-surface); border: 1px solid var(--kv-line); border-radius: 14px; padding: 10px 10px 10px 14px; }
-.int-token-meta { display: flex; flex-direction: column; min-width: 0; }
-.int-token-name { font-family: var(--kv-font-read); font-size: 13px; font-weight: 600; color: var(--kv-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.int-token-sub { font-family: var(--kv-font-label); font-size: 12px; color: var(--kv-ink-4); }
-@media (max-width: 980px) { .int-grid { grid-template-columns: 1fr; } }
-@media (max-width: 560px) {
-  .int-card { border-radius: 20px; padding: 20px; }
-  .int-row { flex-direction: column; align-items: stretch; }
-}
-`

@@ -37,7 +37,12 @@ EXPENSIVE_PATH_PREFIXES = (
 EXPENSIVE_PATH_SUFFIXES = ("/quality/run",)
 
 
+EXPENSIVE_GET_PREFIXES = ("/api/mcp/search", "/api/mcp/experts")
+
+
 def is_expensive(path: str, method: str) -> bool:
+    if method == "GET":
+        return path.startswith(EXPENSIVE_GET_PREFIXES)
     return method == "POST" and (path.startswith(EXPENSIVE_PATH_PREFIXES) or path.endswith(EXPENSIVE_PATH_SUFFIXES))
 
 
@@ -117,7 +122,7 @@ class RequestSizeLimitMiddleware:
                 return
             if content_length > settings.MAX_REQUEST_BODY_BYTES:
                 response = JSONResponse(
-                    status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+                    status_code=413,  # HTTP_413_CONTENT_TOO_LARGE only exists in newer Starlette
                     content={"detail": "Request body too large"},
                 )
                 await response(scope, receive, send)
@@ -133,7 +138,7 @@ class RequestSizeLimitMiddleware:
             body_size += len(message.get("body", b""))
             if body_size > settings.MAX_REQUEST_BODY_BYTES:
                 response = JSONResponse(
-                    status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+                    status_code=413,  # HTTP_413_CONTENT_TOO_LARGE only exists in newer Starlette
                     content={"detail": "Request body too large"},
                 )
                 await response(scope, receive, send)
@@ -163,7 +168,8 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
     _last_cleanup_window = 0
 
     async def dispatch(self, request: Request, call_next):
-        if request.url.path in {"/", "/health/live", "/health/ready"}:
+        # /health/ready queries the database, so it stays rate limited; only the cheap checks skip it.
+        if request.url.path in {"/", "/health/live"}:
             return await call_next(request)
 
         window = int(time.time() // 60)
@@ -210,7 +216,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             return JSONResponse(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                 headers={"Retry-After": "60"},
-                content={"detail": "Rate limit exceeded"},
+                content={"detail": "Rate limit exceeded", "code": "rate_limited"},
             )
 
         response = await call_next(request)
@@ -219,6 +225,12 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         return response
 
     def _request_key(self, request: Request) -> str:
-        client_host = request.client.host if request.client else "unknown"
+        # uvicorn runs with --forwarded-allow-ips='*' behind Render, so request.client comes from the
+        # FIRST X-Forwarded-For entry, which the caller can write. The LAST entry is the address
+        # Render's proxy saw, so key on that.
+        # shortcut: assumes exactly one trusted proxy hop (Render); revisit if a CDN is put in front.
+        forwarded = request.headers.get("x-forwarded-for", "")
+        hops = [hop.strip() for hop in forwarded.split(",") if hop.strip()]
+        client_host = hops[-1] if hops else (request.client.host if request.client else "unknown")
         client_hash = hashlib.sha256(client_host.encode()).hexdigest()
         return f"ip:{client_hash}"

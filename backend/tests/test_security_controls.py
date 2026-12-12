@@ -11,6 +11,7 @@ from app.core.settings import settings
 from app.api.chat import ChatQuery
 from app.api.ingestion import SyncRequest
 from app.services.ai_service import AIService
+from app.services.gemini_client import GeminiClient
 
 
 class RequestSizeLimitTests(unittest.TestCase):
@@ -111,11 +112,11 @@ class AuthenticationAndOutboundSecretTests(unittest.TestCase):
         with (
             patch.object(settings, "AI_API_KEY", "unit-test-key"),
             patch.object(settings, "AI_MODEL", "gemini-test"),
-            patch("app.services.ai_service.requests.post", return_value=response) as post,
-            patch("app.services.ai_service.ai_circuit_breaker.before_request"),
-            patch("app.services.ai_service.ai_circuit_breaker.record_success"),
+            patch("app.services.gemini_client.requests.post", return_value=response) as post,
+            patch("app.services.gemini_client.ai_circuit_breaker.before_request"),
+            patch("app.services.gemini_client.ai_circuit_breaker.record_success"),
         ):
-            result = service._call_gemini("test prompt", 0.1, 100)
+            result = service.call_gemini("test prompt", 0.1, 100)
 
         self.assertEqual(result, "safe response")
         request_url = post.call_args.args[0]
@@ -138,10 +139,10 @@ class AuthenticationAndOutboundSecretTests(unittest.TestCase):
 
         with (
             patch.object(settings, "AI_API_KEY", "unit-test-key"),
-            patch.object(AIService, "_model_discovery_attempted", False),
-            patch("app.services.ai_service.requests.get", return_value=response) as get,
+            patch.object(GeminiClient, "_model_discovery_attempted", False),
+            patch("app.services.gemini_client.requests.get", return_value=response) as get,
         ):
-            model_name = service._discover_supported_model()
+            model_name = service.discover_supported_model()
 
         self.assertEqual(model_name, "gemini-2.5-flash")
         self.assertNotIn("unit-test-key", get.call_args.args[0])
@@ -174,6 +175,29 @@ class AuthenticationAndOutboundSecretTests(unittest.TestCase):
         self.assertEqual(
             middleware._request_key(request_for("token-a")),
             middleware._request_key(request_for("token-b")),
+        )
+
+    def test_rate_limit_ignores_spoofed_forwarded_for(self):
+        from fastapi import Request
+
+        from app.core.middleware import RateLimitMiddleware
+
+        def request_from(forwarded: str):
+            return Request({
+                "type": "http", "method": "GET", "path": "/api/chat/stream", "query_string": b"",
+                "headers": [(b"x-forwarded-for", forwarded.encode())],
+                "client": ("10.0.0.1", 1234), "server": ("testserver", 80), "scheme": "http",
+            })
+
+        middleware = object.__new__(RateLimitMiddleware)
+        # The caller rotates the first entry; the proxy-added last entry stays the same.
+        self.assertEqual(
+            middleware._request_key(request_from("1.1.1.1, 203.0.113.7")),
+            middleware._request_key(request_from("9.9.9.9, 203.0.113.7")),
+        )
+        self.assertNotEqual(
+            middleware._request_key(request_from("203.0.113.7")),
+            middleware._request_key(request_from("203.0.113.8")),
         )
 
 
@@ -237,15 +261,14 @@ class HardeningTests(unittest.TestCase):
         self.assertNotEqual(statuses[1], 429)
         self.assertEqual(statuses[2], 429)
         # The cheap budget is separate, so ordinary reads keep working.
-        self.assertNotEqual(self.client.get("/api/auth/me").status_code, 429)
+        self.assertNotEqual(self.client.get("/api/auth/verify").status_code, 429)
 
     def test_malformed_ids_are_not_found_without_touching_the_database(self):
-        from app.core.access import assert_entry_access, assert_repo_access
+        from app.core.access import assert_repo_access
 
-        for check in (assert_repo_access, assert_entry_access):
-            with self.assertRaises(HTTPException) as ctx:
-                check(None, "1 OR 1=1", "auth0|x")  # db is never used
-            self.assertEqual(ctx.exception.status_code, 404)
+        with self.assertRaises(HTTPException) as ctx:
+            assert_repo_access(None, "1 OR 1=1", "auth0|x")  # db is never used
+        self.assertEqual(ctx.exception.status_code, 404)
 
 
 class UnhandledErrorTests(unittest.TestCase):

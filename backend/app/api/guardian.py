@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from app.core.access import assert_repo_access, require_github_account
 from app.core.audit import audit_log
 from app.core.database import get_db
+from app.core.inflight import ai_slots
 from app.core.security import UserContext, get_current_user
 from app.core.tokens import TokenPrincipal, require_token
 from app.core.settings import settings
@@ -50,7 +51,9 @@ def guardian_review(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Guardian token is not bound to a repository")
     # The token owner must still have access to the repository.
     repo = assert_repo_access(db, principal.repo_id, principal.auth0_sub)
-    result = review_pull_request(db, repo=repo, pr=payload.model_dump())
+    # Its own key: a user's open chats must not crowd out their CI reviews.
+    with ai_slots.hold(f"guardian:{principal.auth0_sub}"):
+        result = review_pull_request(db, repo=repo, pr=payload.model_dump())
     audit_log(
         "guardian.review.completed",
         repo_id=principal.repo_id,
@@ -79,9 +82,9 @@ def guardian_sync(
         repo_full_name=str(repo["full_name"]),
     )
     if settings.INLINE_SYNC_WORKER:
-        from app.api.ingestion import _run_job_inline
+        from app.workers.ingestion_worker import process_job_by_id  # lazy: keeps the worker out of API startup
 
-        background_tasks.add_task(_run_job_inline, str(job["id"]))
+        background_tasks.add_task(process_job_by_id, str(job["id"]))
     audit_log("guardian.sync.queued", repo_id=principal.repo_id, job_id=str(job["id"]))
     return {"status": "queued", "job_id": str(job["id"])}
 

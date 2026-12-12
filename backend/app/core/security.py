@@ -145,7 +145,11 @@ def decrypt_token(token_encrypted: str) -> str:
     try:
         return fernet.decrypt(token_encrypted.encode()).decode()
     except InvalidToken as exc:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid GitHub token") from exc
+        # 409, not 401: the KAVI session is fine, only the stored GitHub token is unusable.
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Your GitHub connection needs to be renewed. Reconnect GitHub in Settings.",
+        ) from exc
 
 
 def create_oauth_state() -> tuple[str, str, str]:

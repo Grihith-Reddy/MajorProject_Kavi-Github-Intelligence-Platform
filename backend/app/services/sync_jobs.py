@@ -7,6 +7,11 @@ from sqlalchemy.orm import Session
 from app.core.settings import settings
 
 
+def lock_for(db: Session, name: str) -> None:
+    """Serialise callers on ``name`` until the current transaction commits or rolls back."""
+    db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:name))"), {"name": name})
+
+
 def enqueue_sync_job(
     db: Session,
     *,
@@ -15,13 +20,18 @@ def enqueue_sync_job(
     repo_full_name: str,
     full_resync: bool = False,
 ) -> dict[str, Any]:
+    # A job left 'running' by a restarted server would otherwise block this repository forever.
+    recycle_stale_jobs(db)
+    # Two requests at the same instant (a double click, a script) would both see no active job and
+    # both insert one. This lock, held until the transaction ends, makes check-then-insert one step.
+    lock_for(db, f"sync:{github_account_id}:{repo_full_name.lower()}")  # GitHub names are case-insensitive
     existing = db.execute(
         text(
             """
             SELECT id, status, repo_full_name, created_at
             FROM sync_jobs
             WHERE github_account_id = :github_account_id
-              AND repo_full_name = :repo_full_name
+              AND LOWER(repo_full_name) = LOWER(:repo_full_name)
               AND status IN ('queued', 'running')
             ORDER BY created_at DESC
             LIMIT 1
@@ -33,6 +43,7 @@ def enqueue_sync_job(
         },
     ).mappings().first()
     if existing:
+        db.commit()  # releases the lock
         return dict(existing)
 
     job = db.execute(
@@ -110,12 +121,14 @@ def recycle_stale_jobs(db: Session) -> int:
             """
             UPDATE sync_jobs
             SET
-                status = 'queued',
+                status = CASE WHEN attempt_count >= max_attempts THEN 'failed' ELSE 'queued' END,
                 available_at = NOW(),
+                finished_at = CASE WHEN attempt_count >= max_attempts THEN NOW() ELSE finished_at END,
                 updated_at = NOW(),
-                last_error = COALESCE(last_error, 'Worker recycled a stale running job')
+                last_error = COALESCE(last_error, 'Sync stopped before finishing (server restarted?)')
             WHERE status = 'running'
-              AND started_at < NOW() - make_interval(secs => :stale_after_seconds)
+              -- updated_at is the heartbeat: progress writes keep it fresh while a long sync is alive
+              AND updated_at < NOW() - make_interval(secs => :stale_after_seconds)
             """
         ),
         {"stale_after_seconds": settings.SYNC_JOB_STALE_AFTER_SECONDS},

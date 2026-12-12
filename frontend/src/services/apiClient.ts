@@ -14,12 +14,15 @@ const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve,
  * future" by a clock that runs behind becomes valid), then with a freshly refreshed token.
  * Only then is the session treated as expired.
  */
+/** The API root, e.g. https://kavi-api.onrender.com/api. */
+export const API_BASE_URL: string = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api'
+
 export function createApiClient(
   getToken: (forceRefresh?: boolean) => Promise<string | undefined>,
   onSessionExpired: () => void = () => {}
 ): AxiosInstance {
   const client = axios.create({
-    baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api'
+    baseURL: API_BASE_URL
   })
 
   client.interceptors.request.use(async (config: RetryableConfig) => {

@@ -36,6 +36,7 @@ export function QualityPanel({ repoId }: { repoId: string }) {
       const result = await getQualityRuns(api, repoId)
       setRuns(result.runs)
       setFeedback(result.feedback)
+      setError(null) // a later successful poll clears an earlier failure
     } catch (err) {
       setError(getApiErrorMessage(err, 'Couldn’t load evaluation runs'))
     }

@@ -19,12 +19,11 @@ from fastapi import HTTPException
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.core.access import require_github_account, require_user_id
 from app.core.resilience import ai_circuit_breaker
-from app.core.security import UserContext, decrypt_token
-from app.core.settings import settings
-from app.services.ai_service import AIService, gemini_model_chain, is_quota_exhausted, mark_model_exhausted
-from app.services.github_service import GitHubService
+from app.core.security import UserContext
+from app.services.gemini_client import GEMINI_API_BASE, GeminiClient, gemini_model_chain, is_quota_exhausted, mark_model_exhausted
+from app.services.github_service import GitHubService, github_for_user
+from app.services.retrieval_service import ChatQuery, _build_repo_overview_context, _fetch_candidate_entries
 
 
 logger = logging.getLogger(__name__)
@@ -157,9 +156,7 @@ class RepoAgentTools:
     @property
     def github(self) -> GitHubService:
         if self._github is None:
-            user_id = require_user_id(self.db, self.current_user.sub)
-            account = require_github_account(self.db, user_id)
-            self._github = GitHubService(decrypt_token(account["access_token_encrypted"]))
+            self._github = github_for_user(self.db, self.current_user)
         return self._github
 
     @property
@@ -241,7 +238,6 @@ class RepoAgentTools:
     # ── tools ───────────────────────────────────────────────────────────────
 
     def search_memory(self, query: str) -> dict[str, Any]:
-        from app.api.chat import ChatQuery, _fetch_candidate_entries  # local import avoids a cycle
 
         payload = ChatQuery(repo_id=self.repo_id, query=str(query or "")[:500] or "overview", limit=6, as_of=self.as_of)
         rows = _fetch_candidate_entries(self.db, payload, strategy="hybrid")[:6]
@@ -380,7 +376,6 @@ class RepoAgentTools:
         }
 
     def who_knows(self, topic: str) -> dict[str, Any]:
-        from app.api.chat import ChatQuery, _fetch_candidate_entries
 
         payload = ChatQuery(repo_id=self.repo_id, query=str(topic or "")[:300] or "code", limit=10, as_of=self.as_of)
         rows = _fetch_candidate_entries(self.db, payload, strategy="hybrid")[:10]
@@ -446,7 +441,6 @@ class RepoAgentTools:
         }
 
     def repo_overview(self) -> dict[str, Any]:
-        from app.api.chat import _build_repo_overview_context
 
         context = _build_repo_overview_context(
             self.db, self.repo_id, self.current_user, self.repo_meta, include_live_inventory=False
@@ -466,7 +460,7 @@ class RepoAgentTools:
             "top_directories": (context.get("top_directories") or [])[:12],
             "top_files": [f.get("file_path") for f in (context.get("top_files") or [])[:15]],
             "top_tags": [t.get("tag") for t in (context.get("top_tags") or [])[:15]],
-            "technologies": [t.get("name") for t in (context.get("technologies") or [])][:12],
+            "technologies": [t.get("technology") for t in (context.get("technologies") or [])][:12],
             "contributors": [{"login": c.get("author_login"), "prs": c.get("pr_count")} for c in (context.get("contributors") or [])[:8]],
             "monthly_activity": monthly[-12:],
         }
@@ -591,7 +585,7 @@ def step_summary(name: str, result: dict[str, Any]) -> str:
 
 
 def _model_name() -> str:
-    return AIService._resolved_model_name or AIService()._normalize_model_name(settings.AI_MODEL)
+    return GeminiClient().model_name()
 
 
 def _stream_gemini(contents: list[dict[str, Any]], *, use_tools: bool) -> Iterator[dict[str, Any]]:
@@ -609,9 +603,9 @@ def _stream_gemini(contents: list[dict[str, Any]], *, use_tools: bool) -> Iterat
     for model in gemini_model_chain(_model_name()):
         try:
             response = requests.post(
-                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:streamGenerateContent",
+                f"{GEMINI_API_BASE}/{model}:streamGenerateContent",
                 params={"alt": "sse"},
-                headers={"x-goog-api-key": settings.AI_API_KEY or ""},
+                headers=GeminiClient().headers(),
                 json=body,
                 stream=True,
                 timeout=(10, 120),
@@ -623,13 +617,13 @@ def _stream_gemini(contents: list[dict[str, Any]], *, use_tools: bool) -> Iterat
             mark_model_exhausted(model)
             continue
         if response.status_code == 404:
-            discovered = AIService()._discover_supported_model()
+            discovered = GeminiClient().discover_supported_model()
             if discovered and discovered != model:
                 model = discovered
                 response = requests.post(
-                    f"https://generativelanguage.googleapis.com/v1beta/models/{model}:streamGenerateContent",
+                    f"{GEMINI_API_BASE}/{model}:streamGenerateContent",
                     params={"alt": "sse"},
-                    headers={"x-goog-api-key": settings.AI_API_KEY or ""},
+                    headers=GeminiClient().headers(),
                     json=body,
                     stream=True,
                     timeout=(10, 120),

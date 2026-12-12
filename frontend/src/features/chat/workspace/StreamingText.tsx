@@ -9,6 +9,11 @@ function useTypewriter(text: string, active: boolean, onTick?: () => void, onCom
   const indexRef = useRef(active ? 0 : text.length)
   const rafRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const completionSentRef = useRef(false)
+  // Callers pass new callback functions on every render; keep the latest in refs so a re-render
+  // (a keystroke, a scroll) does not restart the animation from the first character.
+  const onTickRef = useRef(onTick)
+  const onCompleteRef = useRef(onComplete)
+  useEffect(() => { onTickRef.current = onTick; onCompleteRef.current = onComplete })
 
   useEffect(() => {
     completionSentRef.current = false
@@ -19,7 +24,7 @@ function useTypewriter(text: string, active: boolean, onTick?: () => void, onCom
     const markCompleted = () => {
       if (completionSentRef.current) return
       completionSentRef.current = true
-      onComplete?.()
+      onCompleteRef.current?.()
     }
 
     const tick = () => {
@@ -28,14 +33,14 @@ function useTypewriter(text: string, active: boolean, onTick?: () => void, onCom
       const chunkSize = indexRef.current < 60 ? 1 : 2
       indexRef.current = Math.min(indexRef.current + chunkSize, text.length)
       setDisplayed(text.slice(0, indexRef.current))
-      onTick?.()
+      onTickRef.current?.()
       if (indexRef.current >= text.length) { markCompleted(); return }
       rafRef.current = setTimeout(tick, indexRef.current < 60 ? 14 : 10)
     }
 
     rafRef.current = setTimeout(tick, 60) // small initial delay feels natural
     return () => { if (rafRef.current) clearTimeout(rafRef.current) }
-  }, [text, active, onTick, onComplete])
+  }, [text, active])
 
   return displayed
 }

@@ -8,6 +8,7 @@ import { verifyAuth } from '../services/authService'
 import { IntegrationsSection } from '../features/integrations/IntegrationsSection'
 import { AppearanceCard } from '../features/theme/AppearanceCard'
 import { KaviMark } from '../components/KaviMark'
+import './SettingsPage.css'
 
 const CARD: React.CSSProperties = { borderRadius: 28, border: '1px solid var(--kv-line)', background: 'var(--kv-mist)', padding: '24px 28px' }
 const INNER_CARD: React.CSSProperties = { borderRadius: 16, border: '1px solid var(--kv-line)', background: 'var(--kv-surface)', padding: '16px 18px' }
@@ -20,19 +21,6 @@ export function SettingsPage() {
 
   return (
     <>
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Gabarito:wght@400;500;600;700&family=Archivo:wght@400;500;600;700&display=swap');
-        .st-layout { display: grid; gap: 16px; grid-template-columns: minmax(0,1fr) 280px; align-items: start; }
-        @media (max-width: 900px) { .st-layout { grid-template-columns: 1fr; } }
-        .st-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-        @media (max-width: 600px) { .st-fields { grid-template-columns: 1fr; } }
-        @media (max-width: 768px) {
-          .st-hero-card { padding: 28px 20px !important; border-radius: 20px !important; }
-          .st-profile-card { padding: 18px 16px !important; border-radius: 20px !important; }
-          .st-session-card,
-          .st-about-card { padding: 16px !important; border-radius: 20px !important; }
-        }
-      `}</style>
 
       <div className="st-page" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
 

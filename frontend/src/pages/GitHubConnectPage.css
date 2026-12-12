@@ -1,0 +1,140 @@
+.connect-page-wrapper {
+  background: var(--kv-surface);
+  min-height: 100vh;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  font-family: 'Gabarito', sans-serif;
+}
+
+.connect-card {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+  /* fallback behind the animated sky (no WebGL) */
+  background: linear-gradient(170deg, var(--kv-sky-1) 0%, var(--kv-sky-2) 100%);
+  border-radius: 32px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  clip-path: inset(0% round 32px);
+}
+
+/* The same animated cloudscape as the landing hero and the login page. */
+.connect-sky { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; pointer-events: none; }
+
+.inner-content {
+  background: rgb(var(--kv-veil-rgb) / 0.9);
+  border-radius: 24px;
+  padding: 40px;
+  width: 100%;
+  max-width: 480px;
+  box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+  z-index: 10;
+}
+
+.connection-visual {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-bottom: 32px;
+  color: var(--kv-ink);
+}
+
+.visual-circle {
+  width: 48px;
+  height: 48px;
+  background: var(--kv-surface);
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px rgb(var(--kv-shadow-rgb) / 0.08);
+  border: 1px solid var(--kv-line);
+}
+
+.font-archivo { font-family: 'Archivo', sans-serif !important; }
+
+.k-logo-img {
+  height: 24px;
+  filter: brightness(0);
+}
+
+.feature-row {
+  display: flex;
+  gap: 12px;
+  padding: 16px;
+  background: rgb(var(--kv-ink-rgb) / 0.04);
+  border-radius: 16px;
+  margin-bottom: 12px;
+  border: 1px solid var(--kv-line);
+}
+
+.btn-github {
+  width: 100%;
+  padding: 14px;
+  background: var(--kv-solid);
+  color: var(--kv-on-solid);
+  border-radius: 9999px;
+  border: none;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  transition: transform 0.2s ease;
+  margin-top: 24px;
+}
+
+.btn-github:hover { transform: translateY(-2px); }
+.btn-github:disabled { opacity: 0.7; cursor: not-allowed; }
+
+@media (max-width: 900px) {
+  .connect-page-wrapper { padding: 12px; }
+  .connect-card {
+    border-radius: 24px;
+    clip-path: inset(0% round 24px);
+    padding: 24px 16px;
+  }
+  .inner-content {
+    max-width: 560px;
+    padding: 30px 24px;
+  }
+}
+
+@media (max-width: 560px) {
+  .connect-page-wrapper { padding: 8px; }
+  .connect-card {
+    border-radius: 18px;
+    clip-path: inset(0% round 18px);
+    padding: 14px 10px;
+  }
+  .inner-content {
+    border-radius: 18px;
+    padding: 20px 14px;
+  }
+  .connection-visual {
+    gap: 10px;
+    margin-bottom: 22px;
+  }
+  .visual-circle {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+  }
+  .feature-row {
+    padding: 12px;
+    border-radius: 12px;
+    gap: 10px;
+  }
+  .btn-github {
+    margin-top: 18px;
+    padding: 12px;
+    font-size: 14px;
+  }
+}

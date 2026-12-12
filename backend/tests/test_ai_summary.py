@@ -222,5 +222,51 @@ class AISummaryTests(unittest.TestCase):
         self.assertEqual(compact["pr_merged_at"], source["pr_merged_at"])
 
 
+    def test_summary_says_who_wrote_it(self):
+        from unittest.mock import patch
+
+        from app.core.settings import settings
+
+        self.service._gemini_enabled = False
+        self.assertEqual(self.service.summarize_pr(self.payload)["model"], "rule-based")
+
+        self.service._gemini_enabled = True
+        with patch.object(AIService, "can_use_gemini", return_value=True), patch.object(
+            AIService, "_gemini_summary_raw", side_effect=RuntimeError("quota")
+        ):
+            self.assertEqual(self.service.summarize_pr(self.payload)["model"], "fallback")
+        with patch.object(AIService, "can_use_gemini", return_value=True), patch.object(
+            AIService, "_gemini_summary_raw", return_value='{"summary": "Adds enrollment APIs", "intent": "Let students enrol"}'
+        ):
+            self.assertEqual(self.service.summarize_pr(self.payload)["model"], settings.AI_MODEL)
+
+
+    def test_failed_repo_answer_goes_straight_to_the_rule_based_answer(self):
+        from unittest.mock import patch
+
+        service = AIService()
+        sources = [{"pr_number": 1, "title": "Add login", "summary": "Adds login", "intent": "", "files": []}]
+        with patch.object(AIService, "can_use_gemini", return_value=True), patch.object(
+            AIService, "_gemini_chat_structured", side_effect=RuntimeError("quota")
+        ), patch.object(AIService, "_gemini_general_chat_structured") as general:
+            payload = service.generate_chat_payload("how does it work", sources, None, None)
+        general.assert_not_called()
+        self.assertTrue(payload["answer"])
+
+    def test_old_fallback_summaries_are_recognised_for_redo(self):
+        from app.services.ingestion_service import _is_fallback_entry
+
+        service = AIService()
+        with_files = service._fallback_summary({"number": 7, "title": "Add x", "files": [{"filename": "a.py", "additions": 3, "deletions": 1}], "body": "", "commits": []})
+        without_files = service._fallback_summary({"number": 8, "title": "Tiny", "files": [], "body": "", "commits": []})
+        # Rows written before the 'fallback' label existed carry the Gemini model name.
+        self.assertTrue(_is_fallback_entry({"ai_model": "gemini-x", "summary": with_files["summary"]}))
+        self.assertTrue(_is_fallback_entry({"ai_model": "gemini-x", "summary": without_files["summary"]}))
+        self.assertTrue(_is_fallback_entry({"ai_model": "fallback", "summary": "anything"}))
+        # Gemini deliberately off, or a real summary: keep.
+        self.assertFalse(_is_fallback_entry({"ai_model": "rule-based", "summary": with_files["summary"]}))
+        self.assertFalse(_is_fallback_entry({"ai_model": "gemini-x", "summary": "Adds login with OAuth."}))
+        self.assertFalse(_is_fallback_entry({"ai_model": "gemini-x", "summary": None}))
+
 if __name__ == "__main__":
     unittest.main()

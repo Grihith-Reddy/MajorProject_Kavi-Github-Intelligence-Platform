@@ -2,7 +2,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from app.api.chat import (
+from app.services.retrieval_service import (
     _build_requested_file_answer,
     _extract_requested_file_path,
     _match_requested_file_paths,
@@ -80,18 +80,12 @@ class ChatFileContextTests(unittest.TestCase):
         self.assertIn("could not find an exact match", response["structured"]["summary"])
         self.assertIn("not guessed or generated", response["structured"]["summary"])
 
-    @patch("app.api.chat.decrypt_token", return_value="token")
-    @patch("app.api.chat.require_github_account", return_value={"access_token_encrypted": "encrypted"})
-    @patch("app.api.chat.require_user_id", return_value="user-id")
-    @patch("app.api.chat.GitHubService")
+    @patch("app.services.retrieval_service.github_for_user")
     def test_resolves_exact_file_from_authorized_repository(
         self,
-        github_service,
-        _require_user_id,
-        _require_github_account,
-        _decrypt_token,
+        github_for_user,
     ):
-        github = github_service.return_value
+        github = github_for_user.return_value
         github.get_repository.return_value = {"default_branch": "main"}
         github.list_repository_tree.return_value = [
             {"path": "src/main/java/example/EnrollmentService.java"},
@@ -117,18 +111,12 @@ class ChatFileContextTests(unittest.TestCase):
             max_chars=60000,
         )
 
-    @patch("app.api.chat.decrypt_token", return_value="token")
-    @patch("app.api.chat.require_github_account", return_value={"access_token_encrypted": "encrypted"})
-    @patch("app.api.chat.require_user_id", return_value="user-id")
-    @patch("app.api.chat.GitHubService")
+    @patch("app.services.retrieval_service.github_for_user")
     def test_duplicate_basename_is_not_guessed(
         self,
-        github_service,
-        _require_user_id,
-        _require_github_account,
-        _decrypt_token,
+        github_for_user,
     ):
-        github = github_service.return_value
+        github = github_for_user.return_value
         github.get_repository.return_value = {"default_branch": "main"}
         github.list_repository_tree.return_value = [
             {"path": "service/Enrollment.java"},

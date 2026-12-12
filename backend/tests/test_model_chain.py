@@ -2,26 +2,27 @@ import time
 import unittest
 from unittest.mock import MagicMock, patch
 
-from app.services import ai_service
-from app.services.ai_service import AIService, gemini_model_chain, is_quota_exhausted, mark_model_exhausted
+from app.services import gemini_client
+from app.services.ai_service import AIService
+from app.services.gemini_client import GeminiClient, gemini_model_chain, is_quota_exhausted, mark_model_exhausted
 
 
 class ModelChainTests(unittest.TestCase):
     def setUp(self):
-        ai_service._model_exhausted_until.clear()
+        gemini_client._model_exhausted_until.clear()
 
     def tearDown(self):
-        ai_service._model_exhausted_until.clear()
+        gemini_client._model_exhausted_until.clear()
 
     def test_primary_first_then_fallbacks_without_duplicates(self):
-        with patch.object(ai_service.settings, "AI_FALLBACK_MODELS", "gemini-flash-latest, models/gemini-2.5-flash,gemini-flash-lite-latest"):
+        with patch.object(gemini_client.settings, "AI_FALLBACK_MODELS", "gemini-flash-latest, models/gemini-2.5-flash,gemini-flash-lite-latest"):
             self.assertEqual(gemini_model_chain("gemini-2.5-flash"), ["gemini-2.5-flash", "gemini-flash-latest", "gemini-flash-lite-latest"])
 
     def test_exhausted_models_are_skipped_until_cooldown(self):
-        with patch.object(ai_service.settings, "AI_FALLBACK_MODELS", "b,c"):
+        with patch.object(gemini_client.settings, "AI_FALLBACK_MODELS", "b,c"):
             mark_model_exhausted("a")
             self.assertEqual(gemini_model_chain("a"), ["b", "c"])
-            ai_service._model_exhausted_until["a"] = time.time() - 1
+            gemini_client._model_exhausted_until["a"] = time.time() - 1
             self.assertEqual(gemini_model_chain("a"), ["a", "b", "c"])
 
     def test_quota_detection(self):
@@ -38,12 +39,12 @@ class ModelChainTests(unittest.TestCase):
             calls.append(url)
             return quota if "gemini-2.5-flash:" in url else ok
 
-        with patch.object(ai_service.settings, "AI_API_KEY", "k"), patch.object(ai_service.settings, "AI_MODEL", "gemini-2.5-flash"), patch.object(
-            ai_service.settings, "AI_FALLBACK_MODELS", "gemini-flash-latest"
-        ), patch.object(ai_service.requests, "post", side_effect=fake_post), patch.object(AIService, "_resolved_model_name", None):
-            self.assertEqual(AIService()._call_gemini("hi", temperature=0, max_output_tokens=10), "hello")
+        with patch.object(gemini_client.settings, "AI_API_KEY", "k"), patch.object(gemini_client.settings, "AI_MODEL", "gemini-2.5-flash"), patch.object(
+            gemini_client.settings, "AI_FALLBACK_MODELS", "gemini-flash-latest"
+        ), patch.object(gemini_client.requests, "post", side_effect=fake_post), patch.object(GeminiClient, "_resolved_model_name", None):
+            self.assertEqual(AIService().call_gemini("hi", temperature=0, max_output_tokens=10), "hello")
         self.assertIn("gemini-flash-latest", calls[-1])
-        self.assertIn("gemini-2.5-flash", ai_service._model_exhausted_until)
+        self.assertIn("gemini-2.5-flash", gemini_client._model_exhausted_until)
 
 
 if __name__ == "__main__":

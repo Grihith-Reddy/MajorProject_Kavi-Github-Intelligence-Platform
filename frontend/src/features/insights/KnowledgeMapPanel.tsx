@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Link } from 'react-router-dom'
 import { ScanLine } from 'lucide-react'
+import { daysAgo } from '../../utils/format'
 
 import { useAsync } from '../../hooks/useAsync'
 import { useApiClient } from '../../services/apiClient'
@@ -20,15 +21,6 @@ const RISK_META: Record<ModuleRisk, { label: string; fill: string; ring: string;
 function shortName(path: string): string {
   const parts = path.split('/')
   return parts[parts.length - 1] || path
-}
-
-function relativeDays(value?: string | null): string {
-  if (!value) return 'unknown'
-  const days = Math.round((Date.now() - Date.parse(value)) / 86_400_000)
-  if (!Number.isFinite(days)) return 'unknown'
-  if (days < 1) return 'today'
-  if (days < 60) return `${days} days ago`
-  return `${Math.round(days / 30)} months ago`
 }
 
 export function KnowledgeMapPanel({ repoId }: { repoId: string }) {
@@ -112,8 +104,17 @@ export function KnowledgeMapPanel({ repoId }: { repoId: string }) {
                 transition={{ type: 'spring', stiffness: 220, damping: 22, delay: Math.min(index, 20) * 0.02 }}
                 style={{ transformOrigin: `${p.x}px ${p.y}px`, cursor: 'pointer' }}
                 onMouseEnter={() => setHovered(module.id)}
+                onFocus={() => setHovered(module.id)}
                 onClick={() => setSelected((current) => (current === module.id ? null : module.id))}
+                onKeyDown={(event) => {
+                  if (event.key !== 'Enter' && event.key !== ' ') return
+                  event.preventDefault()
+                  setSelected((current) => (current === module.id ? null : module.id))
+                }}
                 role="button"
+                tabIndex={0}
+                aria-pressed={selected === module.id}
+                className="ins-map-node"
                 aria-label={`${module.path}: ${module.pr_count} pull requests, ${meta.label}`}
               >
                 <circle cx={p.x} cy={p.y} r={r + (isFocus ? 5 : 0)} fill={meta.fill} stroke={meta.ring} strokeWidth={isFocus ? 2.5 : 1.5} style={{ transition: 'r 0.25s cubic-bezier(0.34,1.56,0.64,1)' }} />
@@ -145,7 +146,7 @@ export function KnowledgeMapPanel({ repoId }: { repoId: string }) {
                     <span className="ins-owner-name">@{person.login}</span>
                     <span className="ins-owner-bar"><motion.span initial={{ width: 0 }} animate={{ width: `${Math.round(person.share * 100)}%` }} transition={{ type: 'spring', stiffness: 140, damping: 22 }} /></span>
                     <span className="ins-owner-share kv-num">{Math.round(person.share * 100)}%</span>
-                    <span className="ins-owner-seen">active {relativeDays(person.last_seen_at)}</span>
+                    <span className="ins-owner-seen">active {daysAgo(person.last_seen_at)}</span>
                   </li>
                 ))}
               </ul>

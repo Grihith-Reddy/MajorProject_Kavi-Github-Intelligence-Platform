@@ -18,3 +18,12 @@ export function readStoredRepoId(): string | null {
     return null
   }
 }
+
+/** Remember the repository the user opened; storage can be unavailable in private browsing. */
+export function storeRepoId(repoId: string): void {
+  try {
+    window.localStorage.setItem(ACTIVE_REPO_STORAGE_KEY, repoId)
+  } catch {
+    // ignore: the repository is simply not remembered
+  }
+}

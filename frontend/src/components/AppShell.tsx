@@ -1,4 +1,4 @@
-﻿import { ReactNode } from 'react'
+import { ReactNode } from 'react'
 import { TopNav } from './TopNav'
 
 interface AppShellProps {

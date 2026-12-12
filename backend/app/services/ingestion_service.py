@@ -1,4 +1,4 @@
-﻿import hashlib
+import hashlib
 import json
 import logging
 import re
@@ -9,7 +9,7 @@ from fastapi import HTTPException
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.core.access import grant_repository_access
+from app.core.access import grant_repository_access, revoke_repository_access
 from app.core.audit import audit_log
 from app.core.settings import settings
 from app.services.ai_service import AIService
@@ -24,7 +24,6 @@ MAX_SUMMARY_FILE_CONTEXT = 120
 MAX_SUMMARY_PATCH_CHARS = 800
 MAX_SUMMARY_TEXT_ITEMS = 200
 MAX_SUMMARY_TEXT_CHARS = 1000
-_TAGS_STORAGE_MODE: str | None = None
 
 
 def _hash_payload(payload: dict[str, Any]) -> str:
@@ -261,103 +260,44 @@ def _upsert_knowledge_entry(
     summary: dict[str, Any],
     source_hash: str,
 ) -> str:
-    global _TAGS_STORAGE_MODE
-
-    def _detect_tags_storage_mode() -> str:
-        global _TAGS_STORAGE_MODE
-        if _TAGS_STORAGE_MODE in {"jsonb", "array"}:
-            return _TAGS_STORAGE_MODE
-
-        row = db.execute(
-            text(
-                """
-                SELECT udt_name
-                FROM information_schema.columns
-                WHERE table_name = 'knowledge_entries'
-                  AND column_name = 'tags'
-                """
-            )
-        ).mappings().first()
-        _TAGS_STORAGE_MODE = "jsonb" if str((row or {}).get("udt_name") or "").lower() == "jsonb" else "array"
-        return _TAGS_STORAGE_MODE
-
     tags = [str(tag).strip() for tag in (summary.get("tags") or []) if str(tag).strip()]
-    base_params = {
-        "repo_id": str(repo_id),
-        "pr_id": str(pr_id),
-        "summary": summary.get("summary"),
-        "intent": summary.get("intent"),
-        "decisions": json.dumps(summary.get("decisions") or []),
-        "risks": json.dumps(summary.get("risks") or []),
-        "ai_model": settings.AI_MODEL,
-        "source_data_hash": source_hash,
-    }
-
-    preferred_mode = _detect_tags_storage_mode()
-    modes_to_try = [preferred_mode, "jsonb" if preferred_mode == "array" else "array"]
-    last_error: Exception | None = None
-
-    for mode in modes_to_try:
-        if mode == "jsonb":
-            stmt = text(
-                """
-                INSERT INTO knowledge_entries (
-                    id, repo_id, pr_id, summary, intent, decisions, risks, tags,
-                    ai_model, source_data_hash
-                )
-                VALUES (
-                    gen_random_uuid(), :repo_id, :pr_id, :summary, :intent, CAST(:decisions AS jsonb), CAST(:risks AS jsonb), CAST(:tags AS jsonb),
-                    :ai_model, :source_data_hash
-                )
-                ON CONFLICT (pr_id)
-                DO UPDATE SET
-                    summary = EXCLUDED.summary,
-                    intent = EXCLUDED.intent,
-                    decisions = EXCLUDED.decisions,
-                    risks = EXCLUDED.risks,
-                    tags = EXCLUDED.tags,
-                    ai_model = EXCLUDED.ai_model,
-                    source_data_hash = EXCLUDED.source_data_hash,
-                    updated_at = NOW()
-                RETURNING id;
-                """
+    result = db.execute(
+        text(
+            """
+            INSERT INTO knowledge_entries (
+                id, repo_id, pr_id, summary, intent, decisions, risks, tags,
+                ai_model, source_data_hash
             )
-            params = {**base_params, "tags": json.dumps(tags)}
-        else:
-            stmt = text(
-                """
-                INSERT INTO knowledge_entries (
-                    id, repo_id, pr_id, summary, intent, decisions, risks, tags,
-                    ai_model, source_data_hash
-                )
-                VALUES (
-                    gen_random_uuid(), :repo_id, :pr_id, :summary, :intent, CAST(:decisions AS jsonb), CAST(:risks AS jsonb), CAST(:tags AS text[]),
-                    :ai_model, :source_data_hash
-                )
-                ON CONFLICT (pr_id)
-                DO UPDATE SET
-                    summary = EXCLUDED.summary,
-                    intent = EXCLUDED.intent,
-                    decisions = EXCLUDED.decisions,
-                    risks = EXCLUDED.risks,
-                    tags = EXCLUDED.tags,
-                    ai_model = EXCLUDED.ai_model,
-                    source_data_hash = EXCLUDED.source_data_hash,
-                    updated_at = NOW()
-                RETURNING id;
-                """
+            VALUES (
+                gen_random_uuid(), :repo_id, :pr_id, :summary, :intent, CAST(:decisions AS jsonb), CAST(:risks AS jsonb), CAST(:tags AS text[]),
+                :ai_model, :source_data_hash
             )
-            params = {**base_params, "tags": tags}
-
-        try:
-            result = db.execute(stmt, params).fetchone()
-            _TAGS_STORAGE_MODE = mode
-            return str(result[0])
-        except Exception as exc:
-            db.rollback()
-            last_error = exc
-
-    raise RuntimeError(f"Unable to upsert knowledge entry with either tags storage mode: {last_error}")
+            ON CONFLICT (pr_id)
+            DO UPDATE SET
+                summary = EXCLUDED.summary,
+                intent = EXCLUDED.intent,
+                decisions = EXCLUDED.decisions,
+                risks = EXCLUDED.risks,
+                tags = EXCLUDED.tags,
+                ai_model = EXCLUDED.ai_model,
+                source_data_hash = EXCLUDED.source_data_hash,
+                updated_at = NOW()
+            RETURNING id;
+            """
+        ),
+        {
+            "repo_id": str(repo_id),
+            "pr_id": str(pr_id),
+            "summary": summary.get("summary"),
+            "intent": summary.get("intent"),
+            "decisions": json.dumps(summary.get("decisions") or []),
+            "risks": json.dumps(summary.get("risks") or []),
+            "tags": tags,
+            "ai_model": summary.get("model") or settings.AI_MODEL,
+            "source_data_hash": source_hash,
+        },
+    ).fetchone()
+    return str(result[0])
 
 
 def _upsert_file_mappings(
@@ -444,11 +384,31 @@ def _upsert_participants(
         )
 
 
+# Summaries written by the rule-based fallback while Gemini was failing. Rows from before the
+# 'fallback' label existed carry the Gemini model name, so they are also recognised by the fixed
+# opening sentence _fallback_summary writes. Rows labelled 'rule-based' (Gemini deliberately off)
+# are not redone.
+_FALLBACK_SUMMARY_RE = re.compile(r"^PR (#\d+ updates \d+ files with about \d+ additions and \d+ deletions\.|'.*' has limited metadata)", re.S)
+_FALLBACK_ENTRY_SQL = (
+    "k.ai_model IS NOT DISTINCT FROM 'fallback' OR (k.ai_model IS DISTINCT FROM 'rule-based' AND COALESCE(k.summary, '') ~ "
+    "'^PR (#[0-9]+ updates [0-9]+ files with about [0-9]+ additions and [0-9]+ deletions\\.|''.*'' has limited metadata)')"
+)
+
+
+def _is_fallback_entry(entry: dict[str, Any]) -> bool:
+    model = entry.get("ai_model")
+    if model == "fallback":
+        return True
+    return model != "rule-based" and bool(_FALLBACK_SUMMARY_RE.match(str(entry.get("summary") or "")))
+
+
 def _existing_pr_index(db: Session, repo_id: str) -> dict[int, dict[str, Any]]:
     rows = db.execute(
         text(
-            """
-            SELECT pr.github_pr_number, pr.updated_at, (k.id IS NOT NULL) AS has_entry
+            f"""
+            -- a fallback summary was written while Gemini failed: treat it as missing so it is redone
+            SELECT pr.github_pr_number, pr.updated_at,
+                   (k.id IS NOT NULL AND NOT ({_FALLBACK_ENTRY_SQL})) AS has_entry
             FROM pull_requests pr
             LEFT JOIN knowledge_entries k ON k.pr_id = pr.id
             WHERE pr.repo_id = :repo_id
@@ -512,7 +472,12 @@ def sync_repository(
             logger.debug("Progress callback failed", exc_info=True)
 
     _report(phase="connecting", processed=0, total=0)
-    repo = github.get_repository(repo_full_name)
+    try:
+        repo = github.get_repository(repo_full_name)
+    except HTTPException as exc:
+        if github_account_id and exc.status_code == 404:  # a 403 can be temporary (rate limit, SSO)
+            revoke_repository_access(db, repo_full_name, github_account_id)
+        raise
     repo_id = _upsert_repository(db, repo, github_account_id)
     if github_account_id:
         grant_repository_access(db, repo_id, github_account_id)
@@ -575,7 +540,7 @@ def sync_repository(
                 existing = db.execute(
                     text(
                         """
-                        SELECT id, source_data_hash
+                        SELECT id, source_data_hash, ai_model, summary
                         FROM knowledge_entries
                         WHERE pr_id = :pr_id
                         """
@@ -583,11 +548,19 @@ def sync_repository(
                     {"pr_id": pr_id},
                 ).mappings().first()
 
-                if existing and existing.get("source_data_hash") == source_hash:
+                if (
+                    existing
+                    and existing.get("source_data_hash") == source_hash
+                    and not _is_fallback_entry(existing)
+                ):
                     knowledge_entry_id = str(existing["id"])
                 else:
                     summary = ai_service.summarize_pr(payload)
                     knowledge_entry_id = _upsert_knowledge_entry(db, repo_id, pr_id, summary, source_hash)
+                    if summary.get("model") == "fallback" and listed_updated_at:
+                        # Keep the cursor before this PR so the next sync gives it a real summary.
+                        failed_updated_at.append(listed_updated_at)
+                        results["fallback_summaries"] = results.get("fallback_summaries", 0) + 1
 
                 _upsert_file_mappings(db, repo_id, knowledge_entry_id, files)
                 db.commit()

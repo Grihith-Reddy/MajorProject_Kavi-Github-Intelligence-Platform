@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { AlertCircle, ArrowLeft, ExternalLink, GitBranch, GitCommitHorizontal, GitMerge, GitPullRequest, Search, Users2, X } from 'lucide-react'
+import { plural, daysAgo, formatDay } from '../utils/format'
 
 import { useAsync } from '../hooks/useAsync'
 import { useApiClient } from '../services/apiClient'
@@ -19,23 +20,13 @@ type StatusFilter = 'all' | PrStatus
 
 const STATUS_LABEL: Record<PrStatus, string> = { merged: 'Merged', open: 'Open', closed: 'Closed' }
 
-function relative(ms: number) {
-  if (!ms) return 'unknown'
-  const days = Math.round((Date.now() - ms) / 86_400_000)
-  if (days < 1) return 'today'
-  if (days === 1) return 'yesterday'
-  if (days < 30) return `${days} days ago`
-  if (days < 365) return `${Math.round(days / 30)} months ago`
-  return `${(days / 365).toFixed(1)} years ago`
-}
-const day = (ms: number) => (ms ? new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '—')
 const parse = (value: string | null | undefined) => (value ? Date.parse(value) || 0 : 0)
 function duration(fromMs: number, toMs: number) {
   if (!fromMs || !toMs || toMs < fromMs) return '—'
   const hours = (toMs - fromMs) / 3_600_000
   if (hours < 1) return 'under an hour'
-  if (hours < 48) return `${Math.round(hours)} hours`
-  return `${Math.round(hours / 24)} days`
+  if (hours < 48) return plural(Math.round(hours), 'hour')
+  return plural(Math.round(hours / 24), 'day')
 }
 
 export function GitExplorerPage() {
@@ -75,6 +66,8 @@ export function GitExplorerView({ repoId, data, error, loading }: {
   }, [allPrs, query, status])
   const compact = useNarrowScreen()
   const layout = useMemo(() => layoutGraph(filtered, mainBranch, compact ? COMPACT : ROOMY), [filtered, mainBranch, compact])
+  // A row that filtering removed never fires mouseleave: ignore a hover on a PR no longer shown.
+  const shownHovered = hovered !== null && filtered.some((pr) => pr.github_pr_number === hovered) ? hovered : null
   const branches = useMemo(() => summariseBranches(allPrs), [allPrs])
   const people = useMemo(() => summarisePeople(allPrs), [allPrs])
   const months = useMemo(() => monthlyActivity(allPrs), [allPrs])
@@ -113,7 +106,7 @@ export function GitExplorerView({ repoId, data, error, loading }: {
         <p className="gx-eyebrow">Git Explorer</p>
         <h1 className="gx-title">{shortName}</h1>
         <p className="gx-muted">
-          Every branch, pull request and commit KAVI has synced{Number.isFinite(firstAt) && lastAt ? `, from ${day(firstAt)} to ${day(lastAt)}` : ''}.
+          Every branch, pull request and commit KAVI has synced{Number.isFinite(firstAt) && lastAt ? `, from ${(formatDay(firstAt) || '—')} to ${(formatDay(lastAt) || '—')}` : ''}.
         </p>
       </header>
 
@@ -147,9 +140,9 @@ export function GitExplorerView({ repoId, data, error, loading }: {
             })}
           </section>
 
-          <div className="gx-tabs" role="tablist" aria-label="Git Explorer views">
+          <div className="gx-tabs" role="group" aria-label="Git Explorer views">
             {(['graph', 'branches', 'people', 'activity'] as Tab[]).map((id) => (
-              <button key={id} type="button" role="tab" aria-selected={tab === id} className={`gx-tab${tab === id ? ' is-active' : ''}`} onClick={() => setTab(id)}>
+              <button key={id} type="button" aria-pressed={tab === id} className={`gx-tab${tab === id ? ' is-active' : ''}`} onClick={() => setTab(id)}>
                 {id === 'graph' ? 'Graph' : id === 'branches' ? 'Branches' : id === 'people' ? 'People' : 'Activity'}
               </button>
             ))}
@@ -174,7 +167,7 @@ export function GitExplorerView({ repoId, data, error, loading }: {
                 </div>
                 <Legend mainBranch={mainBranch} />
                 {filtered.length ? (
-                  <GraphView layout={layout} selected={selected} hovered={hovered} onHover={setHovered} onSelect={setSelected} />
+                  <GraphView layout={layout} selected={selected} hovered={shownHovered} onHover={setHovered} onSelect={setSelected} />
                 ) : (
                   <p className="gx-muted gx-pad">No pull requests match these filters.</p>
                 )}
@@ -234,9 +227,8 @@ function GraphView({ layout, selected, hovered, onHover, onSelect }: {
 }) {
   const focus = hovered ?? selected
   const laneX = layout.laneX
-  const scrollRef = useRef<HTMLDivElement>(null)
   return (
-    <div className="gx-graph-scroll" ref={scrollRef}>
+    <div className="gx-graph-scroll">
       <div className="gx-graph-body" style={{ gridTemplateColumns: `${layout.width}px minmax(0, 1fr)`, height: layout.height }}>
         <svg width={layout.width} height={layout.height} className="gx-svg" role="img" aria-label={`Branch graph of ${layout.rows.length} pull requests`}>
           <line x1={laneX(0)} y1={0} x2={laneX(0)} y2={layout.height} stroke="var(--kv-ink)" strokeWidth={2.2} strokeLinecap="round" />
@@ -286,8 +278,8 @@ function GraphView({ layout, selected, hovered, onHover, onSelect }: {
                     <span aria-label="into">→</span>
                     <code className="gx-branch" title={pr.base}>{pr.base}</code>
                   </span>
-                  <span>{pr.commit_count || pr.commits.length} commits</span>
-                  <span>{relative(pr.eventAt)}</span>
+                  <span>{plural(pr.commit_count || pr.commits.length, 'commit')}</span>
+                  <span>{daysAgo(pr.eventAt)}</span>
                 </span>
               </button>
             </li>
@@ -300,7 +292,14 @@ function GraphView({ layout, selected, hovered, onHover, onSelect }: {
 
 function DetailDrawer({ pr, repoId, onClose }: { pr: ExplorerPr; repoId: string; onClose: () => void }) {
   const closeRef = useRef<HTMLButtonElement>(null)
-  useEffect(() => { closeRef.current?.focus() }, [pr.github_pr_number])
+  const openerRef = useRef<HTMLElement | null>(null)
+  // Move focus into the drawer each time a PR is opened (another row can be clicked while it is
+  // open), and give focus back to the row that opened the last one when the drawer closes.
+  useEffect(() => {
+    openerRef.current = document.activeElement as HTMLElement | null
+    closeRef.current?.focus()
+  }, [pr.github_pr_number])
+  useEffect(() => () => openerRef.current?.focus?.(), [])
   const url = safeExternalUrl(pr.url)
   const reviewers = (pr.participants ?? []).filter((p) => p.role !== 'author')
   const opened = parse(pr.created_at)
@@ -321,9 +320,9 @@ function DetailDrawer({ pr, repoId, onClose }: { pr: ExplorerPr; repoId: string;
 
         <dl className="gx-facts">
           <div><dt>Author</dt><dd>{pr.author_login || '—'}</dd></div>
-          <div><dt>Opened</dt><dd>{day(opened)}</dd></div>
-          <div><dt>{pr.status === 'merged' ? 'Merged' : pr.status === 'closed' ? 'Closed' : 'Last update'}</dt><dd>{day(finished || parse(pr.updated_at))}</dd></div>
-          <div><dt>Lifetime</dt><dd>{pr.status === 'open' ? `open ${relative(opened).replace(' ago', '')}` : duration(opened, finished)}</dd></div>
+          <div><dt>Opened</dt><dd>{(formatDay(opened) || '—')}</dd></div>
+          <div><dt>{pr.status === 'merged' ? 'Merged' : pr.status === 'closed' ? 'Closed' : 'Last update'}</dt><dd>{(formatDay(finished || parse(pr.updated_at)) || '—')}</dd></div>
+          <div><dt>Lifetime</dt><dd>{pr.status === 'open' ? `open ${daysAgo(opened).replace(' ago', '')}` : duration(opened, finished)}</dd></div>
         </dl>
 
         {(pr.intent || pr.summary) && (
@@ -345,7 +344,7 @@ function DetailDrawer({ pr, repoId, onClose }: { pr: ExplorerPr; repoId: string;
                   <li key={c.github_sha}>
                     <code className="gx-sha">{link ? <a href={link} target="_blank" rel="noreferrer">{c.github_sha.slice(0, 7)}</a> : c.github_sha.slice(0, 7)}</code>
                     <span className="gx-commit-msg">{c.message || '(no message)'}</span>
-                    <span className="gx-muted gx-commit-meta">{c.author_name || 'unknown'} · {relative(parse(c.committed_at))}</span>
+                    <span className="gx-muted gx-commit-meta">{c.author_name || 'unknown'} · {daysAgo(parse(c.committed_at))}</span>
                   </li>
                 )
               })}
@@ -387,7 +386,7 @@ function DetailDrawer({ pr, repoId, onClose }: { pr: ExplorerPr; repoId: string;
 function BranchesView({ branches, mainBranch }: { branches: ReturnType<typeof summariseBranches>; mainBranch: string }) {
   return (
     <section className="gx-card gx-table-card">
-      <p className="gx-muted gx-pad-b">{branches.length} branches have opened pull requests into <code className="gx-branch">{mainBranch}</code> or other branches.</p>
+      <p className="gx-muted gx-pad-b">{branches.length === 1 ? '1 branch has' : `${branches.length} branches have`} opened pull requests into <code className="gx-branch">{mainBranch}</code> or other branches.</p>
       <div className="gx-table-scroll">
         <table className="gx-table">
           <thead><tr><th>Branch</th><th>Into</th><th>PRs</th><th>Commits</th><th>Status</th><th>Active for</th><th>Last activity</th></tr></thead>
@@ -400,7 +399,7 @@ function BranchesView({ branches, mainBranch }: { branches: ReturnType<typeof su
                 <td>{b.commits}</td>
                 <td><span className={`gx-badge gx-badge-${b.status}`}>{STATUS_LABEL[b.status]}</span></td>
                 <td>{duration(b.firstAt, b.lastAt)}</td>
-                <td>{relative(b.lastAt)}</td>
+                <td>{daysAgo(b.lastAt)}</td>
               </tr>
             ))}
           </tbody>
@@ -426,7 +425,7 @@ function PeopleView({ people, commits }: { people: ReturnType<typeof summarisePe
             <thead><tr><th>Person</th><th>PRs authored</th><th>Reviews</th><th>Comments</th><th>Last seen</th></tr></thead>
             <tbody>
               {people.map((p) => (
-                <tr key={p.login}><td>{p.login}</td><td>{p.authored}</td><td>{p.reviewed}</td><td>{p.commented}</td><td>{relative(p.lastAt)}</td></tr>
+                <tr key={p.login}><td>{p.login}</td><td>{p.authored}</td><td>{p.reviewed}</td><td>{p.commented}</td><td>{daysAgo(p.lastAt)}</td></tr>
               ))}
             </tbody>
           </table>
@@ -481,7 +480,7 @@ function ActivityView({ months, prs }: { months: ReturnType<typeof monthlyActivi
       <section className="gx-card">
         <h2 className="gx-section-title">At a glance</h2>
         <dl className="gx-facts gx-facts-col">
-          <div><dt>Average time to merge</dt><dd>{avgHours ? (avgHours < 48 ? `${Math.round(avgHours)} hours` : `${Math.round(avgHours / 24)} days`) : '—'}</dd></div>
+          <div><dt>Average time to merge</dt><dd>{avgHours ? (avgHours < 48 ? plural(Math.round(avgHours), 'hour') : plural(Math.round(avgHours / 24), 'day')) : '—'}</dd></div>
           <div><dt>Busiest month</dt><dd>{busiest ? `${busiest.month} · ${busiest.opened} opened` : '—'}</dd></div>
           <div><dt>Merge rate</dt><dd>{prs.length ? `${Math.round((merges.length / prs.length) * 100)}%` : '—'}</dd></div>
           <div><dt>Months with activity</dt><dd>{months.length}</dd></div>

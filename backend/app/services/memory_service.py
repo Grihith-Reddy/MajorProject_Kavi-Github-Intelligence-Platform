@@ -7,6 +7,7 @@ from typing import Any
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
+from app.services import repo_stats
 
 
 logger = logging.getLogger(__name__)
@@ -64,6 +65,11 @@ def _safe_iso_timestamp(value: Any) -> str | None:
 
 
 def _extract_search_terms(query: str, limit: int = 10) -> list[str]:
+    """Whole-word terms for matching saved memories.
+
+    Deliberately simpler than retrieval_service._extract_search_terms, which also splits
+    CamelCase and path parts to find code; doing that here would crowd out whole-word matches.
+    """
     seen: set[str] = set()
     terms: list[str] = []
     for raw_token in _QUERY_TOKEN_RE.findall(str(query or "")):
@@ -537,32 +543,9 @@ def _fetch_repo_snapshot(db: Session, *, user_id: str, repo_id: str) -> dict[str
         {"user_id": user_id},
     ).mappings().all()
 
-    recent_prs = db.execute(
-        text(
-            """
-            SELECT github_pr_number, title, state, author_login, merged_at, created_at, updated_at
-            FROM pull_requests
-            WHERE repo_id = :repo_id
-            ORDER BY COALESCE(merged_at, updated_at, created_at) DESC
-            LIMIT 12
-            """
-        ),
-        {"repo_id": repo_id},
-    ).mappings().all()
+    recent_prs = repo_stats.recent_prs(db, repo_id, 12)
 
-    hot_files = db.execute(
-        text(
-            """
-            SELECT file_path, COUNT(*) AS change_count
-            FROM file_mappings
-            WHERE repo_id = :repo_id
-            GROUP BY file_path
-            ORDER BY change_count DESC
-            LIMIT 16
-            """
-        ),
-        {"repo_id": repo_id},
-    ).mappings().all()
+    hot_files = repo_stats.top_files(db, repo_id, 16)
 
     return {
         "known_repositories": [

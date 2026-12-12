@@ -7,7 +7,9 @@ import { useApiClient } from '../services/apiClient'
 import { getProjectEvolution } from '../services/knowledgeService'
 import cloudImg from '../assets/cloud.webp'
 import { getApiErrorMessage } from '../utils/errors'
+import { formatDay } from '../utils/format'
 import { asRepoId } from '../utils/repoId'
+import './KnowledgeTimelinePage.css'
 
 // ─── Shared style tokens ──────────────────────────────────────────────────────
 const CARD: React.CSSProperties = { borderRadius: 28, border: '1px solid var(--kv-line)', background: 'var(--kv-mist)', padding: '24px 28px' }
@@ -47,25 +49,10 @@ export function KnowledgeTimelinePage() {
   const milestones = Array.isArray(data?.milestones) ? data.milestones : []
   const topFiles = Array.isArray(data?.top_files) ? data.top_files : []
   const contributors = Array.isArray(data?.contributors) ? data.contributors : []
-  const maxMonthlyPrs = Math.max(...monthlyActivity.map((item: any) => Number(item.pr_count || 0)), 1)
+  const maxMonthlyPrs = Math.max(...monthlyActivity.map((item) => Number(item.pr_count || 0)), 1)
 
   return (
     <>
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Gabarito:wght@400;500;600;700&family=Archivo:wght@400;500;600;700&display=swap');
-        .tl-grid { display: grid; gap: 16px; }
-        .tl-stats { grid-template-columns: repeat(4, 1fr); }
-        @media (max-width: 900px) { .tl-stats { grid-template-columns: repeat(2, 1fr); } }
-        @media (max-width: 500px) { .tl-stats { grid-template-columns: 1fr 1fr; } }
-        .tl-main { grid-template-columns: minmax(0,1fr) 300px; align-items: start; }
-        @media (max-width: 1024px) { .tl-main { grid-template-columns: 1fr; } }
-        @media (max-width: 768px) {
-          .tl-hero-card { padding: 26px 18px 30px !important; border-radius: 20px !important; min-height: 0 !important; }
-          .tl-stat-card { padding: 16px 14px !important; border-radius: 18px !important; }
-          .tl-main-card { padding: 18px 16px !important; border-radius: 20px !important; }
-          .tl-side-card { padding: 16px !important; border-radius: 20px !important; }
-        }
-      `}</style>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
 
@@ -103,7 +90,7 @@ export function KnowledgeTimelinePage() {
                 { label: 'Total PRs', value: stats.total_prs ?? 0, bg: 'var(--kv-sand)' },
                 { label: 'Merged', value: stats.merged_prs ?? 0, bg: 'var(--kv-lilac)' },
                 { label: 'Contributors', value: stats.contributors ?? 0, bg: 'var(--kv-peach)' },
-                { label: 'Latest Activity', value: stats.last_pr_at ? new Date(stats.last_pr_at).toLocaleDateString() : 'N/A', bg: 'var(--kv-ice)' },
+                { label: 'Latest Activity', value: formatDay(stats.last_pr_at) || 'N/A', bg: 'var(--kv-ice)' },
               ].map(({ label, value, bg }, i) => (
                 <motion.article
                   key={label}
@@ -127,9 +114,8 @@ export function KnowledgeTimelinePage() {
               </div>
               {monthlyActivity.length ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {monthlyActivity.map((item: any, i: number) => {
+                  {monthlyActivity.map((item, i) => {
                     const ratio = Math.max(6, Math.round((Number(item.pr_count || 0) / maxMonthlyPrs) * 100))
-                    const bg = BAR_COLORS[i % BAR_COLORS.length]
                     return (
                       <article key={item.month} className="kv-lift" style={{ ...INNER_CARD }}>
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
@@ -138,7 +124,7 @@ export function KnowledgeTimelinePage() {
                         </div>
                         <div style={{ height: 8, borderRadius: 9999, background: 'var(--kv-mist)', overflow: 'hidden' }}>
                           <motion.div
-                            style={{ height: 8, borderRadius: 9999, background: bg === 'var(--kv-sand)' ? 'var(--kv-ink)' : 'var(--kv-ink)', opacity: 0.15 + (ratio / 100) * 0.85 }}
+                            style={{ height: 8, borderRadius: 9999, background: 'var(--kv-ink)', opacity: 0.15 + (ratio / 100) * 0.85 }}
                             initial={{ width: 0 }}
                             animate={{ width: `${ratio}%` }}
                             transition={{ duration: 0.6, ease: 'easeOut', delay: i * 0.04 }}
@@ -157,7 +143,7 @@ export function KnowledgeTimelinePage() {
             <div className="tl-grid tl-main">
               {/* Milestones */}
               <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                {milestones.length ? milestones.map((item: any, index: number) => (
+                {milestones.length ? milestones.map((item, index) => (
                   <motion.article
                     key={item.id ?? index}
                     className="tl-main-card"
@@ -170,7 +156,7 @@ export function KnowledgeTimelinePage() {
                       <span style={PILL}><GitPullRequest size={11} /> PR #{item.github_pr_number ?? '?'}</span>
                       <span style={PILL}>
                         <Clock3 size={11} />
-                        {item.merged_at ? new Date(item.merged_at).toLocaleDateString() : item.created_at ? new Date(item.created_at).toLocaleDateString() : 'Unknown date'}
+                        {formatDay(item.merged_at || item.created_at) || 'Unknown date'}
                       </span>
                       {item.author_login && <span style={PILL}><Users2 size={11} /> {item.author_login}</span>}
                     </div>
@@ -190,7 +176,7 @@ export function KnowledgeTimelinePage() {
                 <section className="tl-side-card" style={{ ...CARD, padding: '20px 24px' }}>
                   <p style={{ ...EYEBROW }}>Top Changed Files</p>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4 }}>
-                    {topFiles.slice(0, 8).map((item: any, i: number) => (
+                    {topFiles.slice(0, 8).map((item, i) => (
                       <article key={item.file_path} className="kv-lift" style={{ ...INNER_CARD, background: `color-mix(in srgb, ${BAR_COLORS[i % BAR_COLORS.length]} 40%, transparent)`, border: '1px solid rgb(var(--kv-ink-rgb) / 0.06)' }}>
                         <p style={{ fontFamily: "'Archivo', sans-serif", fontSize: 13, fontWeight: 600, color: 'var(--kv-ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.file_path}</p>
                         <p style={{ fontFamily: "'Gabarito', sans-serif", fontSize: 12, color: 'rgb(var(--kv-ink-rgb) / 0.5)', marginTop: 2 }}>{item.change_count} references</p>
@@ -204,7 +190,7 @@ export function KnowledgeTimelinePage() {
                 <section className="tl-side-card" style={{ ...CARD, padding: '20px 24px' }}>
                   <p style={{ ...EYEBROW }}>Top Contributors</p>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4 }}>
-                    {contributors.slice(0, 8).map((item: any) => (
+                    {contributors.slice(0, 8).map((item) => (
                       <article key={item.author_login} className="kv-lift" style={{ ...INNER_CARD }}>
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                           <p style={{ fontFamily: "'Archivo', sans-serif", fontSize: 13, fontWeight: 600, color: 'var(--kv-ink)' }}>{item.author_login}</p>

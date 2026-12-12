@@ -1,12 +1,15 @@
 import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowUpRight, Check, GitPullRequest, RotateCcw, X } from 'lucide-react'
+import { safeExternalUrl } from '../../utils/safeUrl'
+import { daysAgo } from '../../utils/format'
 
 import { useAsync } from '../../hooks/useAsync'
 import { useApiClient } from '../../services/apiClient'
 import { getPromises, setPromiseStatus, type PromiseItem, type PromiseKind, type PromiseStatus } from '../../services/insightsService'
 import { PanelError, PanelSkeleton } from './PanelStates'
 import { useToast } from '../toast/toastContext'
+import { getApiErrorMessage } from '../../utils/errors'
 
 const KIND_META: Record<PromiseKind, { label: string; color: string }> = {
   follow_up: { label: 'Follow-up', color: 'var(--kv-ice)' },
@@ -25,14 +28,6 @@ function daysSince(value?: string | null): number | null {
   if (!value) return null
   const parsed = Date.parse(value)
   return Number.isFinite(parsed) ? Math.max(0, Math.round((Date.now() - parsed) / 86_400_000)) : null
-}
-
-function ageLabel(days: number | null): string {
-  if (days === null) return 'date unknown'
-  if (days < 1) return 'today'
-  if (days < 31) return `${days} day${days === 1 ? '' : 's'} ago`
-  const months = Math.round(days / 30)
-  return months < 12 ? `${months} month${months === 1 ? '' : 's'} ago` : `${(days / 365).toFixed(1)} years ago`
 }
 
 export function PromisesPanel({ repoId }: { repoId: string }) {
@@ -59,6 +54,8 @@ export function PromisesPanel({ repoId }: { repoId: string }) {
         const count = (s: PromiseStatus) => next.filter((p) => p.status === s).length
         return { ...current, promises: next, stats: { ...current.stats, open: count('open'), kept: count('kept'), dismissed: count('dismissed') } }
       })
+    } catch (err) {
+      toast.error('Couldn’t update the promise', { description: getApiErrorMessage(err, 'Please try again.') })
     } finally {
       setBusy(null)
     }
@@ -66,9 +63,9 @@ export function PromisesPanel({ repoId }: { repoId: string }) {
 
   if (loading) return <PanelSkeleton rows={4} />
   if (error) return <PanelError message="Couldn’t load the promise ledger." />
-  const stats = data!.stats
+  const stats = data?.stats
 
-  if (!stats.total) {
+  if (!stats?.total) {
     return (
       <div className="ins-empty">
         <p className="ins-empty-title">No promises found yet</p>
@@ -103,11 +100,11 @@ export function PromisesPanel({ repoId }: { repoId: string }) {
       </aside>
 
       <section className="ins-main">
-        <div className="ins-filters" role="tablist" aria-label="Filter promises">
+        <div className="ins-filters" role="group" aria-label="Filter promises">
           {FILTERS.map((item) => {
             const count = item.id === 'all' ? stats.total : stats[item.id]
             return (
-              <button key={item.id} type="button" role="tab" aria-selected={filter === item.id} className={`ins-filter${filter === item.id ? ' is-active' : ''}`} onClick={() => setFilter(item.id)}>
+              <button key={item.id} type="button" aria-pressed={filter === item.id} className={`ins-filter${filter === item.id ? ' is-active' : ''}`} onClick={() => setFilter(item.id)}>
                 {item.label} <span className="kv-num">{count}</span>
               </button>
             )
@@ -131,7 +128,7 @@ export function PromisesPanel({ repoId }: { repoId: string }) {
                 >
                   <div className="ins-promise-top">
                     <span className="ins-kind" style={{ background: meta.color }}>{meta.label}</span>
-                    <span className="ins-promise-age">{ageLabel(age)}</span>
+                    <span className="ins-promise-age">{promise.made_at ? daysAgo(promise.made_at) : 'date unknown'}</span>
                   </div>
                   <p className="ins-promise-title">{promise.summary || promise.quote}</p>
                   {promise.summary && <p className="ins-promise-quote">“{promise.quote}”</p>}
@@ -140,8 +137,8 @@ export function PromisesPanel({ repoId }: { repoId: string }) {
                   )}
                   <div className="ins-promise-foot">
                     <span className="ins-promise-meta">
-                      {promise.pr_url ? (
-                        <a className="kv-chip" href={promise.pr_url} target="_blank" rel="noreferrer"><GitPullRequest size={11} /> PR #{promise.github_pr_number}</a>
+                      {safeExternalUrl(promise.pr_url) ? (
+                        <a className="kv-chip" href={safeExternalUrl(promise.pr_url)} target="_blank" rel="noreferrer"><GitPullRequest size={11} /> PR #{promise.github_pr_number}</a>
                       ) : (
                         <span className="kv-chip"><GitPullRequest size={11} /> PR #{promise.github_pr_number}</span>
                       )}
@@ -163,8 +160,8 @@ export function PromisesPanel({ repoId }: { repoId: string }) {
                       <Check size={13} strokeWidth={2.5} />
                       <span>
                         Kept in{' '}
-                        {promise.resolved_pr_url ? (
-                          <a href={promise.resolved_pr_url} target="_blank" rel="noreferrer">PR #{promise.resolved_pr_number} <ArrowUpRight size={11} /></a>
+                        {safeExternalUrl(promise.resolved_pr_url) ? (
+                          <a href={safeExternalUrl(promise.resolved_pr_url)} target="_blank" rel="noreferrer">PR #{promise.resolved_pr_number} <ArrowUpRight size={11} /></a>
                         ) : (
                           `PR #${promise.resolved_pr_number}`
                         )}

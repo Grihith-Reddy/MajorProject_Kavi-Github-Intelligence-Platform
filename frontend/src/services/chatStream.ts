@@ -1,4 +1,5 @@
 import type { ChatMode } from './chatService'
+import { API_BASE_URL } from './apiClient'
 
 export interface AgentTraceStep {
   id: string
@@ -28,16 +29,31 @@ interface StreamRequest {
   signal?: AbortSignal
 }
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api'
 
 /**
  * POST /chat/stream and dispatch Server-Sent Events as they arrive.
- * Resolves when the stream ends; rejects if the request cannot be started
- * (callers fall back to the non-streaming endpoint).
+ * Resolves when the stream ends; rejects if the request cannot be started.
+ * The server already falls back to the classic answer inside the stream.
  */
+/** The stream was refused before it opened (429 busy or rate-limited, 4xx/5xx), with the server's message. */
+export class StreamHttpError extends Error {
+  readonly status: number
+  readonly detail: string | null
+  /** Machine-readable reason, e.g. 'rate_limited' from the per-IP limit. */
+  readonly code: string | null
+
+  constructor(status: number, detail: string | null, code: string | null = null) {
+    super(detail || `Streaming chat unavailable (HTTP ${status})`)
+    this.name = 'StreamHttpError'
+    this.status = status
+    this.detail = detail
+    this.code = code
+  }
+}
+
 export async function streamChat(request: StreamRequest, handlers: ChatStreamHandlers): Promise<void> {
   const token = await request.getToken()
-  const response = await fetch(`${API_BASE}/chat/stream`, {
+  const response = await fetch(`${API_BASE_URL}/chat/stream`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -55,7 +71,16 @@ export async function streamChat(request: StreamRequest, handlers: ChatStreamHan
   })
 
   if (!response.ok || !response.body) {
-    throw new Error(`Streaming chat unavailable (HTTP ${response.status})`)
+    let detail: string | null = null
+    let code: string | null = null
+    try {
+      const body = (await response.json()) as { detail?: unknown; code?: unknown }
+      if (typeof body?.detail === 'string') detail = body.detail
+      if (typeof body?.code === 'string') code = body.code
+    } catch {
+      // not JSON: keep the generic message
+    }
+    throw new StreamHttpError(response.status, detail, code)
   }
 
   const reader = response.body.getReader()
@@ -77,8 +102,18 @@ export async function streamChat(request: StreamRequest, handlers: ChatStreamHan
       return
     }
     switch (eventName) {
-      case 'meta': handlers.onMeta?.(data as never); break
-      case 'step': handlers.onStep?.(data as unknown as AgentTraceStep); break
+      case 'meta': {
+        const conversation = data.conversation as { id?: unknown } | null | undefined
+        handlers.onMeta?.({
+          conversation: conversation && typeof conversation.id === 'string' ? { id: conversation.id } : null,
+          mode: data.mode === 'repo_overview' ? 'repo_overview' : 'default',
+        })
+        break
+      }
+      case 'step':
+        // Only well-formed steps reach the trace UI.
+        if (typeof data.id === 'string' && typeof data.tool === 'string') handlers.onStep?.(data as unknown as AgentTraceStep)
+        break
       case 'note': handlers.onNote?.(String(data.text ?? '')); break
       case 'token': handlers.onToken?.(String(data.text ?? '')); break
       case 'legacy': handlers.onLegacy?.(data); break

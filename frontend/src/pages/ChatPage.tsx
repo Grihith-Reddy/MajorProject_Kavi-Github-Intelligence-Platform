@@ -4,18 +4,18 @@ import { ArrowRight } from 'lucide-react'
 import { useToast } from '../features/toast/toastContext'
 import { useAuth } from '../features/auth/useAuth'
 import { ConversationHistory } from '../features/chat/ConversationHistory'
-import { streamChat, type AgentTraceStep } from '../services/chatStream'
+import { StreamHttpError, streamChat, type AgentTraceStep } from '../services/chatStream'
 import { useAsync } from '../hooks/useAsync'
 import { useApiClient } from '../services/apiClient'
-import { ChatMode, clearConversations, getConversation, queryChat } from '../services/chatService'
+import { clearConversations, getConversation } from '../services/chatService'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { getApiErrorMessage } from '../utils/errors'
 import { getRepositoryStatus } from '../services/githubService'
 import { listKnowledgeEntries, listKnowledgeFiles } from '../services/knowledgeService'
 import { ChatWorkspace } from '../features/chat/workspace/ChatWorkspace'
-import { ACTIVE_REPO_STORAGE_KEY, defaultMessages, getChatStorageKey, readStoredRepoId, resolveChatMode, resolveUserDisplayName } from '../features/chat/workspace/chatHelpers'
+import { defaultMessages, getChatStorageKey, readStoredRepoId, resolveChatMode, resolveUserDisplayName } from '../features/chat/workspace/chatHelpers'
 import { type ChatEntry, type ChatQueryResponse, type ChatSource, type StructuredAnswer } from '../features/chat/workspace/chatTypes'
-import { asRepoId } from '../utils/repoId'
+import { asRepoId, storeRepoId } from '../utils/repoId'
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
@@ -52,11 +52,7 @@ export function ChatPage() {
   useEffect(() => {
     if (!queryRepoId) return
     setStoredRepoId(queryRepoId)
-    try {
-      window.localStorage.setItem(ACTIVE_REPO_STORAGE_KEY, queryRepoId)
-    } catch {
-      // Ignore localStorage write errors in restricted browser environments.
-    }
+    storeRepoId(queryRepoId)
   }, [queryRepoId])
 
   useEffect(() => {
@@ -133,18 +129,6 @@ export function ChatPage() {
       return next
     })
   }, [])
-
-  const sendWithLegacyEndpoint = async (trimmed: string, mode: ChatMode) => {
-    const data = (await queryChat(api, repoId as string, trimmed, mode, chatConversationId)) as ChatQueryResponse
-    const structured = data.answer_structured || null
-    replaceLiveWith({ role: 'assistant', content: data.answer || "I couldn't generate an answer.", structured }, !structured)
-    if (Array.isArray(data.sources)) setChatSources(data.sources)
-    else if (Array.isArray(data.context)) setChatSources(data.context)
-    else setChatSources([])
-    if (typeof data.conversation_id === 'string' && data.conversation_id.trim()) {
-      setChatConversationId(data.conversation_id.trim())
-    }
-  }
 
   const handleSend = async (input: string) => {
     if (!repoId || !input.trim() || chatLoading) return
@@ -226,14 +210,20 @@ export function ChatPage() {
       )
       // The stream ended without a terminal event: close the live bubble.
       updateLiveMessage((message) => ({ ...message, live: false, content: message.content || 'The answer was interrupted. Please try again.' }))
-    } catch {
+    } catch (error) {
       if (controller.signal.aborted) return
       if (!receivedAnything) {
-        try {
-          await sendWithLegacyEndpoint(trimmed, mode)
-        } catch {
-          replaceLiveWith({ role: 'assistant', content: 'An error occurred while processing your query.' }, true)
-        }
+        // The server already falls back to the classic pipeline inside the stream, so a request
+        // that failed before any data would fail the same way again: say so instead of re-sending.
+        const busy = error instanceof StreamHttpError && error.status === 429
+        const content = busy
+          ? error.code === 'rate_limited'
+            ? "You're asking faster than KAVI can answer. Wait a minute, then ask again."
+            : error.detail || 'KAVI is busy right now. Try again in a few seconds.'
+          : error instanceof StreamHttpError && error.status >= 400 && error.status < 500 && error.detail
+            ? error.detail // e.g. an expired session or removed repository access: retrying won't help
+            : "Couldn't reach KAVI to answer that. Please try again in a moment."
+        replaceLiveWith({ role: 'assistant', content }, false)
       } else {
         updateLiveMessage((message) => ({ ...message, live: false, content: message.content || 'The connection dropped before the answer finished.' }))
       }
@@ -356,9 +346,16 @@ export function ChatPage() {
     }
   }
 
+  const openRequestRef = useRef(0)
   const openConversation = useCallback(async (conversationId: string) => {
+    // A running answer belongs to the conversation being left: stop it so its final event
+    // cannot rename the conversation that is opened next. stopAnswer also closes its live bubble,
+    // which stays on screen if opening the other conversation fails.
+    stopAnswer()
+    const requestId = ++openRequestRef.current
     try {
       const { messages: rows } = await getConversation(api, conversationId)
+      if (requestId !== openRequestRef.current) return // a later click won
       const mapped: ChatEntry[] = rows
         .filter((row) => row.role === 'user' || row.role === 'assistant')
         .map((row) => {
@@ -386,10 +383,11 @@ export function ChatPage() {
       setChatConversationId(conversationId)
       setStreamingIndex(null)
       scrollToLatestMessage('auto')
-    } catch {
-      // Keep the current conversation if the selected one cannot be loaded.
+    } catch (error) {
+      if (requestId !== openRequestRef.current) return
+      toast.error("Couldn't open that conversation", { description: getApiErrorMessage(error, 'Please try again.') })
     }
-  }, [api, welcomeName, scrollToLatestMessage])
+  }, [api, welcomeName, scrollToLatestMessage, stopAnswer, toast])
 
   if (!repoId) {
     return (
