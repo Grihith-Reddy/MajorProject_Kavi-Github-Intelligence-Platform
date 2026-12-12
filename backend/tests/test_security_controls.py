@@ -201,6 +201,33 @@ class AuthenticationAndOutboundSecretTests(unittest.TestCase):
         )
 
 
+    def test_rate_limit_keys_on_cloudflare_visitor_address(self):
+        from fastapi import Request
+
+        from app.core.middleware import RateLimitMiddleware
+
+        def request_from(visitor: str, forwarded: str):
+            return Request({
+                "type": "http", "method": "GET", "path": "/api/chat/stream", "query_string": b"",
+                "headers": [
+                    (b"cf-connecting-ip", visitor.encode()),
+                    (b"x-forwarded-for", forwarded.encode()),
+                ],
+                "client": ("10.0.0.1", 1234), "server": ("testserver", 80), "scheme": "http",
+            })
+
+        middleware = object.__new__(RateLimitMiddleware)
+        # Two visitors reaching the service through the same Render load balancer get their own buckets.
+        self.assertNotEqual(
+            middleware._request_key(request_from("198.51.100.1", "198.51.100.1, 172.71.0.1, 10.226.0.5")),
+            middleware._request_key(request_from("198.51.100.2", "198.51.100.2, 172.71.0.1, 10.226.0.5")),
+        )
+        # One visitor keeps one bucket across load balancers, edges and a forged first entry.
+        self.assertEqual(
+            middleware._request_key(request_from("198.51.100.1", "198.51.100.1, 172.71.0.1, 10.226.0.5")),
+            middleware._request_key(request_from("198.51.100.1", "6.6.6.6, 198.51.100.1, 162.158.0.9, 10.226.0.9")),
+        )
+
 if __name__ == "__main__":
     unittest.main()
 

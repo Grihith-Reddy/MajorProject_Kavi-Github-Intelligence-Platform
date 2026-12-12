@@ -225,12 +225,16 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         return response
 
     def _request_key(self, request: Request) -> str:
-        # uvicorn runs with --forwarded-allow-ips='*' behind Render, so request.client comes from the
-        # FIRST X-Forwarded-For entry, which the caller can write. The LAST entry is the address
-        # Render's proxy saw, so key on that.
-        # shortcut: assumes exactly one trusted proxy hop (Render); revisit if a CDN is put in front.
-        forwarded = request.headers.get("x-forwarded-for", "")
-        hops = [hop.strip() for hop in forwarded.split(",") if hop.strip()]
-        client_host = hops[-1] if hops else (request.client.host if request.client else "unknown")
+        # Render sits behind Cloudflare, so a request arrives with
+        #   X-Forwarded-For: <visitor>, <Cloudflare edge>, <Render load balancer 10.x>
+        # The last entry is one of a few internal load-balancer addresses shared by every visitor,
+        # and the first can be written by the caller. Cloudflare overwrites CF-Connecting-IP with the
+        # address that connected to it, and the service is only reachable through Cloudflare, so that
+        # header is the visitor. Without it (local runs) fall back to the last hop, then the socket.
+        client_host = request.headers.get("cf-connecting-ip", "").strip()
+        if not client_host:
+            forwarded = request.headers.get("x-forwarded-for", "")
+            hops = [hop.strip() for hop in forwarded.split(",") if hop.strip()]
+            client_host = hops[-1] if hops else (request.client.host if request.client else "unknown")
         client_hash = hashlib.sha256(client_host.encode()).hexdigest()
         return f"ip:{client_hash}"
