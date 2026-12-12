@@ -4,7 +4,7 @@ import { ArrowRight } from 'lucide-react'
 import { useToast } from '../features/toast/toastContext'
 import { useAuth } from '../features/auth/useAuth'
 import { ConversationHistory } from '../features/chat/ConversationHistory'
-import { streamChat, type AgentTraceStep } from '../services/chatStream'
+import { StreamHttpError, streamChat, type AgentTraceStep } from '../services/chatStream'
 import { useAsync } from '../hooks/useAsync'
 import { useApiClient } from '../services/apiClient'
 import { clearConversations, getConversation } from '../services/chatService'
@@ -210,12 +210,18 @@ export function ChatPage() {
       )
       // The stream ended without a terminal event: close the live bubble.
       updateLiveMessage((message) => ({ ...message, live: false, content: message.content || 'The answer was interrupted. Please try again.' }))
-    } catch {
+    } catch (error) {
       if (controller.signal.aborted) return
       if (!receivedAnything) {
         // The server already falls back to the classic pipeline inside the stream, so a request
         // that failed before any data would fail the same way again: say so instead of re-sending.
-        replaceLiveWith({ role: 'assistant', content: "Couldn't reach KAVI to answer that. Please try again in a moment." }, false)
+        const busy = error instanceof StreamHttpError && error.status === 429
+        const content = busy
+          ? error.detail === 'Rate limit exceeded'
+            ? "You're asking faster than KAVI can answer. Wait a minute, then ask again."
+            : error.detail || 'KAVI is busy right now. Try again in a few seconds.'
+          : "Couldn't reach KAVI to answer that. Please try again in a moment."
+        replaceLiveWith({ role: 'assistant', content }, false)
       } else {
         updateLiveMessage((message) => ({ ...message, live: false, content: message.content || 'The connection dropped before the answer finished.' }))
       }

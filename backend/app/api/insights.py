@@ -14,6 +14,7 @@ from app.core.database import SessionLocal, get_db
 from app.core.security import UserContext, get_current_user
 from app.core.tokens import create_token, list_tokens, revoke_token
 from app.services.eval_service import run_evaluation
+from app.services.sync_jobs import lock_for
 from app.services.github_service import github_for_user
 from app.services.map_service import build_knowledge_map
 from app.services.why_service import get_file_why
@@ -238,11 +239,13 @@ def start_quality_run(
     db: Session = Depends(get_db),
 ):
     assert_repo_access(db, repo_id, current_user.sub)
+    lock_for(db, f"eval:{repo_id}")  # two clicks at once must not start two runs
     running = db.execute(
         text("SELECT id FROM eval_runs WHERE repo_id = :repo_id AND status = 'running' AND created_at > NOW() - INTERVAL '20 minutes'"),
         {"repo_id": repo_id},
     ).first()
     if running:
+        db.commit()  # releases the lock
         return {"run_id": str(running[0]), "status": "running"}
     user_id = require_user_id(db, current_user.sub)
     run_id = db.execute(

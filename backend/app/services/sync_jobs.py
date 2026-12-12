@@ -7,6 +7,11 @@ from sqlalchemy.orm import Session
 from app.core.settings import settings
 
 
+def lock_for(db: Session, name: str) -> None:
+    """Serialise callers on ``name`` until the current transaction commits or rolls back."""
+    db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:name))"), {"name": name})
+
+
 def enqueue_sync_job(
     db: Session,
     *,
@@ -17,6 +22,9 @@ def enqueue_sync_job(
 ) -> dict[str, Any]:
     # A job left 'running' by a restarted server would otherwise block this repository forever.
     recycle_stale_jobs(db)
+    # Two requests at the same instant (a double click, a script) would both see no active job and
+    # both insert one. This lock, held until the transaction ends, makes check-then-insert one step.
+    lock_for(db, f"sync:{github_account_id}:{repo_full_name}")
     existing = db.execute(
         text(
             """
@@ -35,6 +43,7 @@ def enqueue_sync_job(
         },
     ).mappings().first()
     if existing:
+        db.commit()  # releases the lock
         return dict(existing)
 
     job = db.execute(

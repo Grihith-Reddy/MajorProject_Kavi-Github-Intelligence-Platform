@@ -35,6 +35,19 @@ interface StreamRequest {
  * Resolves when the stream ends; rejects if the request cannot be started.
  * The server already falls back to the classic answer inside the stream.
  */
+/** The stream was refused before it opened (429 busy or rate-limited, 4xx/5xx), with the server's message. */
+export class StreamHttpError extends Error {
+  readonly status: number
+  readonly detail: string | null
+
+  constructor(status: number, detail: string | null) {
+    super(detail || `Streaming chat unavailable (HTTP ${status})`)
+    this.name = 'StreamHttpError'
+    this.status = status
+    this.detail = detail
+  }
+}
+
 export async function streamChat(request: StreamRequest, handlers: ChatStreamHandlers): Promise<void> {
   const token = await request.getToken()
   const response = await fetch(`${API_BASE_URL}/chat/stream`, {
@@ -55,7 +68,14 @@ export async function streamChat(request: StreamRequest, handlers: ChatStreamHan
   })
 
   if (!response.ok || !response.body) {
-    throw new Error(`Streaming chat unavailable (HTTP ${response.status})`)
+    let detail: string | null = null
+    try {
+      const body = (await response.json()) as { detail?: unknown }
+      if (typeof body?.detail === 'string') detail = body.detail
+    } catch {
+      // not JSON: keep the generic message
+    }
+    throw new StreamHttpError(response.status, detail)
   }
 
   const reader = response.body.getReader()

@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.core.access import assert_repo_access, is_uuid, upsert_user
 from app.core.audit import audit_log
 from app.core.database import SessionLocal, get_db
+from app.core.inflight import ai_slots
 from app.core.security import UserContext, get_current_user
 from app.services.ai_service import AIService, contains_no_file_claim
 from app.services.agent_service import AgentUnavailable, RepoAgentTools, history_from_memory, run_agent
@@ -145,6 +146,12 @@ def chat_query(
     current_user: UserContext = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    with ai_slots.hold(current_user.sub):
+        return _chat_query(payload, current_user, db)
+
+
+def _chat_query(payload: "ChatQuery", current_user: UserContext, db: Session) -> dict[str, Any]:
+    """The classic (non-agent) answer. The stream's fallback calls this directly: it already holds a slot."""
     query_text = payload.query.strip()
     if not query_text:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Query cannot be empty")
@@ -454,6 +461,8 @@ def chat_stream(
     user_id = _ensure_user_id(db, current_user)
     db.commit()
     mode = _resolve_mode(query_text, payload.mode)
+    # Taken before the stream opens so a refusal is a plain 429; released when the stream ends.
+    slot_id = ai_slots.acquire(current_user.sub)
 
     def generate():
         session = SessionLocal()
@@ -461,7 +470,7 @@ def chat_stream(
         thread: threading.Thread | None = None
         try:
             if not AIService().can_use_gemini():
-                legacy = chat_query(payload, current_user, session)
+                legacy = _chat_query(payload, current_user, session)
                 yield _sse("legacy", legacy)
                 yield _sse("done", {"conversation": legacy.get("conversation"), "sources": legacy.get("sources", [])})
                 return
@@ -534,7 +543,7 @@ def chat_stream(
                 fallback_payload = payload.model_copy(
                     update={"conversation_id": str((conversation or {}).get("id") or "") or payload.conversation_id}
                 )
-                legacy = chat_query(fallback_payload, current_user, session)
+                legacy = _chat_query(fallback_payload, current_user, session)
                 yield _sse("legacy", legacy)
                 yield _sse("done", {"conversation": legacy.get("conversation"), "sources": legacy.get("sources", [])})
                 return
@@ -612,6 +621,7 @@ def chat_stream(
             # Starlette does not close this generator itself, so this block can run on the event-loop
             # thread: never wait there. If the agent is still mid-call, a helper thread waits for it.
             cancelled.set()
+            ai_slots.release(slot_id)
             if thread is not None and thread.is_alive():
                 threading.Thread(target=_close_after, args=(thread, session), daemon=True).start()
             else:

@@ -41,6 +41,9 @@ class Settings(BaseSettings):
     RATE_LIMIT_REQUESTS_PER_MINUTE: int = 120
     RATE_LIMIT_EXPENSIVE_PER_MINUTE: int = 12
     MAX_REQUEST_BODY_BYTES: int = 262144
+    # AI answers running at once (chat, MCP, Guardian review): per account and across the server.
+    AI_MAX_CONCURRENT_PER_USER: int = 2
+    AI_MAX_CONCURRENT_TOTAL: int = 8
     DB_POOL_SIZE: int = 10
     DB_MAX_OVERFLOW: int = 20
     DB_POOL_TIMEOUT_SECONDS: int = 30
