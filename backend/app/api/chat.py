@@ -421,10 +421,12 @@ def _conversation_payload(conversation: dict[str, Any] | None, repo_id: str) -> 
     }
 
 
-def _close_after(thread: threading.Thread, session) -> None:
-    """Close the stream's DB session once the agent thread has stopped (or after 30s)."""
+def _close_after(thread: threading.Thread, session, slot_id: str | None = None) -> None:
+    """Close the stream's DB session and free its answer slot once the agent thread has stopped (or after 30s)."""
     thread.join(timeout=30)
     session.close()
+    if slot_id is not None:
+        ai_slots.release(slot_id)
 
 
 class _StreamCancelled(Exception):
@@ -621,11 +623,13 @@ def chat_stream(
             # Starlette does not close this generator itself, so this block can run on the event-loop
             # thread: never wait there. If the agent is still mid-call, a helper thread waits for it.
             cancelled.set()
-            ai_slots.release(slot_id)
             if thread is not None and thread.is_alive():
-                threading.Thread(target=_close_after, args=(thread, session), daemon=True).start()
+                # The slot stays taken until the agent really stops, so abort-and-retry cannot
+                # run more agents at once than the cap allows.
+                threading.Thread(target=_close_after, args=(thread, session, slot_id), daemon=True).start()
             else:
                 session.close()
+                ai_slots.release(slot_id)
 
     return StreamingResponse(
         generate(),

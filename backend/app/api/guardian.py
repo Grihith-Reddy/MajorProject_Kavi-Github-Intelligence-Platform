@@ -51,7 +51,8 @@ def guardian_review(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Guardian token is not bound to a repository")
     # The token owner must still have access to the repository.
     repo = assert_repo_access(db, principal.repo_id, principal.auth0_sub)
-    with ai_slots.hold(principal.auth0_sub):
+    # Its own key: a user's open chats must not crowd out their CI reviews.
+    with ai_slots.hold(f"guardian:{principal.auth0_sub}"):
         result = review_pull_request(db, repo=repo, pr=payload.model_dump())
     audit_log(
         "guardian.review.completed",
