@@ -12,6 +12,7 @@ from app.core.access import assert_repo_access, is_uuid, require_user_id
 from app.core.audit import audit_log
 from app.core.database import SessionLocal, get_db
 from app.core.security import UserContext, get_current_user
+from app.core.settings import settings
 from app.core.tokens import create_token, list_tokens, revoke_token
 from app.services.eval_service import run_evaluation
 from app.services.sync_jobs import lock_for
@@ -239,7 +240,8 @@ def start_quality_run(
     db: Session = Depends(get_db),
 ):
     assert_repo_access(db, repo_id, current_user.sub)
-    lock_for(db, f"eval:{repo_id}")  # two clicks at once must not start two runs
+    # One lock for all starts: two clicks cannot start two runs, and the server-wide count is exact.
+    lock_for(db, "eval:start")
     running = db.execute(
         text("SELECT id FROM eval_runs WHERE repo_id = :repo_id AND status = 'running' AND created_at > NOW() - INTERVAL '20 minutes'"),
         {"repo_id": repo_id},
@@ -247,6 +249,17 @@ def start_quality_run(
     if running:
         db.commit()  # releases the lock
         return {"run_id": str(running[0]), "status": "running"}
+    # Each run is a background task holding a worker thread and spending Gemini quota for minutes.
+    running_anywhere = db.execute(
+        text("SELECT COUNT(*) FROM eval_runs WHERE status = 'running' AND created_at > NOW() - INTERVAL '20 minutes'"),
+    ).scalar() or 0
+    if running_anywhere >= settings.EVAL_MAX_CONCURRENT:
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            headers={"Retry-After": "60"},
+            detail="Other quality checks are running right now. Try again in a minute.",
+        )
     user_id = require_user_id(db, current_user.sub)
     run_id = db.execute(
         text("INSERT INTO eval_runs (repo_id, created_by_user_id) VALUES (:repo_id, :user_id) RETURNING id"),

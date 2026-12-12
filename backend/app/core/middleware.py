@@ -37,7 +37,12 @@ EXPENSIVE_PATH_PREFIXES = (
 EXPENSIVE_PATH_SUFFIXES = ("/quality/run",)
 
 
+EXPENSIVE_GET_PREFIXES = ("/api/mcp/search", "/api/mcp/experts")
+
+
 def is_expensive(path: str, method: str) -> bool:
+    if method == "GET":
+        return path.startswith(EXPENSIVE_GET_PREFIXES)
     return method == "POST" and (path.startswith(EXPENSIVE_PATH_PREFIXES) or path.endswith(EXPENSIVE_PATH_SUFFIXES))
 
 
@@ -163,7 +168,8 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
     _last_cleanup_window = 0
 
     async def dispatch(self, request: Request, call_next):
-        if request.url.path in {"/", "/health/live", "/health/ready"}:
+        # /health/ready queries the database, so it stays rate limited; only the cheap checks skip it.
+        if request.url.path in {"/", "/health/live"}:
             return await call_next(request)
 
         window = int(time.time() // 60)

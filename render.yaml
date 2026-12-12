@@ -7,8 +7,10 @@ services:
     region: singapore
     rootDir: backend
     buildCommand: pip install -r requirements.txt
-    # Render's proxy is the only thing that can reach the service, so trust its X-Forwarded-For;
-    # otherwise every visitor shares the proxy's IP and one rate-limit bucket.
+    # --proxy-headers: Render's proxy is the only thing that can reach the service, so logs see the
+    # visitor's address. The rate limiter does not trust the first X-Forwarded-For entry (callers can
+    # write it); it keys on the last one, the address Render's proxy saw (core/middleware.py).
+    # --limit-concurrency / --timeout-keep-alive: a flood gets fast 503s instead of exhausting memory.
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips='*' --limit-concurrency 100 --timeout-keep-alive 5
     autoDeployTrigger: commit
     healthCheckPath: /health/live

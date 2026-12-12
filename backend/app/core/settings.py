@@ -56,6 +56,8 @@ class Settings(BaseSettings):
     SYNC_JOB_RETRY_DELAY_SECONDS: int = 30
     SYNC_JOB_STALE_AFTER_SECONDS: int = 900
     INLINE_SYNC_WORKER: bool = True
+    INLINE_SYNC_MAX_CONCURRENT: int = 2
+    EVAL_MAX_CONCURRENT: int = 2
     LOG_LEVEL: str = "INFO"
 
     @property

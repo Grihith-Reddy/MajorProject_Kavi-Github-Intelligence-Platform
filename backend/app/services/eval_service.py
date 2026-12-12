@@ -21,6 +21,7 @@ import time
 from typing import Any
 
 from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.services.ai_service import AIService
@@ -259,6 +260,6 @@ def run_evaluation(db: Session, repo_id: str, run_id: str) -> None:
         logger.warning("Evaluation run %s failed", run_id, exc_info=True)
         db.execute(
             text("UPDATE eval_runs SET status = 'failed', error = :error, finished_at = NOW() WHERE id = :id"),
-            {"id": run_id, "error": str(exc)[:500]},
+            {"id": run_id, "error": "A database error stopped this run." if isinstance(exc, SQLAlchemyError) else str(exc)[:500]},
         )
         db.commit()

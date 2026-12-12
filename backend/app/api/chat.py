@@ -3,6 +3,7 @@ from typing import Any
 import json
 import queue
 import threading
+import weakref
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
@@ -421,12 +422,20 @@ def _conversation_payload(conversation: dict[str, Any] | None, repo_id: str) -> 
     }
 
 
-def _close_after(thread: threading.Thread, session, slot_id: str | None = None) -> None:
-    """Close the stream's DB session and free its answer slot once the agent thread has stopped (or after 30s)."""
-    thread.join(timeout=30)
-    session.close()
-    if slot_id is not None:
-        ai_slots.release(slot_id)
+def _close_after(thread: threading.Thread | None, session, slot_id: str | None = None) -> None:
+    """Close the stream's DB session, then free its answer slot, once the agent thread has stopped.
+
+    No timeout: closing the session while the agent still uses it would hand a busy connection
+    back to the pool. Runs on a daemon helper thread, so waiting here blocks nothing; a slot whose
+    agent never ends still expires (inflight.SLOT_TTL_SECONDS).
+    """
+    try:
+        if thread is not None:
+            thread.join()
+        session.close()
+    finally:
+        if slot_id is not None:
+            ai_slots.release(slot_id)
 
 
 class _StreamCancelled(Exception):
@@ -467,9 +476,9 @@ def chat_stream(
     slot_id = ai_slots.acquire(current_user.sub)
 
     def generate():
-        session = SessionLocal()
         cancelled = threading.Event()
         thread: threading.Thread | None = None
+        session = SessionLocal()
         try:
             if not AIService().can_use_gemini():
                 legacy = _chat_query(payload, current_user, session)
@@ -623,16 +632,17 @@ def chat_stream(
             # Starlette does not close this generator itself, so this block can run on the event-loop
             # thread: never wait there. If the agent is still mid-call, a helper thread waits for it.
             cancelled.set()
-            if thread is not None and thread.is_alive():
-                # The slot stays taken until the agent really stops, so abort-and-retry cannot
-                # run more agents at once than the cap allows.
-                threading.Thread(target=_close_after, args=(thread, session, slot_id), daemon=True).start()
-            else:
-                session.close()
-                ai_slots.release(slot_id)
+            # Always on a helper thread: session.close() can block on a hung connection, and this
+            # block may be running on the event loop. The slot stays taken until the agent really
+            # stops, so abort-and-retry cannot run more agents at once than the cap allows.
+            threading.Thread(target=_close_after, args=(thread, session, slot_id), daemon=True).start()
 
+    stream = generate()
+    # If the browser leaves before the first chunk, the generator never starts and its finally
+    # never runs: free the slot when the generator object is collected instead.
+    weakref.finalize(stream, ai_slots.release, slot_id)
     return StreamingResponse(
-        generate(),
+        stream,
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )

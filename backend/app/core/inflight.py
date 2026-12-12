@@ -5,10 +5,11 @@ The per-IP rate limit counts requests per minute; it does not stop one account (
 script) or a burst from many addresses from holding every thread and freezing the API for
 everyone. These caps bound how many run at once, per account and in total.
 
-A slot that is never released (a stream whose generator never started because the browser left)
+A slot that is never released (should a release ever be missed)
 expires after ``SLOT_TTL_SECONDS``, so a leak cannot lock anyone out for good.
 """
 
+import logging
 import threading
 import time
 from collections.abc import Iterator
@@ -20,7 +21,11 @@ from fastapi import HTTPException, status
 from app.core.settings import settings
 
 
-SLOT_TTL_SECONDS = 300
+logger = logging.getLogger("kavi.inflight")
+
+# Longer than the slowest real answer (several Gemini calls with their own timeouts) so a running
+# agent keeps its slot; short enough that a leaked slot does not lock anyone out for long.
+SLOT_TTL_SECONDS = 900
 
 
 class InFlightLimiter:
@@ -37,12 +42,13 @@ class InFlightLimiter:
         with self._lock:
             for slot_id in [s for s, (_, at) in self._slots.items() if now - at > SLOT_TTL_SECONDS]:
                 self._slots.pop(slot_id, None)
+                logger.warning("An AI slot expired without being released")
             held_by_key = sum(1 for k, _ in self._slots.values() if k == key)
             if held_by_key >= self.per_key:
                 raise HTTPException(
                     status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                     headers={"Retry-After": "5"},
-                    detail="An answer is already being written. Wait for it to finish, then ask again.",
+                    detail="You already have answers being written. Wait a few seconds for them to finish, then ask again.",
                 )
             if len(self._slots) >= self.total:
                 raise HTTPException(

@@ -24,14 +24,14 @@ def enqueue_sync_job(
     recycle_stale_jobs(db)
     # Two requests at the same instant (a double click, a script) would both see no active job and
     # both insert one. This lock, held until the transaction ends, makes check-then-insert one step.
-    lock_for(db, f"sync:{github_account_id}:{repo_full_name}")
+    lock_for(db, f"sync:{github_account_id}:{repo_full_name.lower()}")  # GitHub names are case-insensitive
     existing = db.execute(
         text(
             """
             SELECT id, status, repo_full_name, created_at
             FROM sync_jobs
             WHERE github_account_id = :github_account_id
-              AND repo_full_name = :repo_full_name
+              AND LOWER(repo_full_name) = LOWER(:repo_full_name)
               AND status IN ('queued', 'running')
             ORDER BY created_at DESC
             LIMIT 1

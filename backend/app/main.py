@@ -55,7 +55,7 @@ app.include_router(mcp.router, prefix=settings.API_V1_PREFIX)
 
 
 @app.get("/")
-def root():
+async def root():  # async: answers even when every worker thread is busy
     return {"status": "ok", "service": "kavi-api"}
 
 
@@ -65,7 +65,7 @@ def favicon():
 
 
 @app.get("/health/live")
-def live():
+async def live():  # async: Render's health check must not wait behind a full thread pool
     return {"status": "ok"}
 
 
