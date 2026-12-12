@@ -217,7 +217,7 @@ export function ChatPage() {
         // that failed before any data would fail the same way again: say so instead of re-sending.
         const busy = error instanceof StreamHttpError && error.status === 429
         const content = busy
-          ? error.detail === 'Rate limit exceeded'
+          ? error.code === 'rate_limited'
             ? "You're asking faster than KAVI can answer. Wait a minute, then ask again."
             : error.detail || 'KAVI is busy right now. Try again in a few seconds.'
           : "Couldn't reach KAVI to answer that. Please try again in a moment."

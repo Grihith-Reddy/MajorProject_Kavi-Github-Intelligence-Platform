@@ -39,12 +39,15 @@ interface StreamRequest {
 export class StreamHttpError extends Error {
   readonly status: number
   readonly detail: string | null
+  /** Machine-readable reason, e.g. 'rate_limited' from the per-IP limit. */
+  readonly code: string | null
 
-  constructor(status: number, detail: string | null) {
+  constructor(status: number, detail: string | null, code: string | null = null) {
     super(detail || `Streaming chat unavailable (HTTP ${status})`)
     this.name = 'StreamHttpError'
     this.status = status
     this.detail = detail
+    this.code = code
   }
 }
 
@@ -69,13 +72,15 @@ export async function streamChat(request: StreamRequest, handlers: ChatStreamHan
 
   if (!response.ok || !response.body) {
     let detail: string | null = null
+    let code: string | null = null
     try {
-      const body = (await response.json()) as { detail?: unknown }
+      const body = (await response.json()) as { detail?: unknown; code?: unknown }
       if (typeof body?.detail === 'string') detail = body.detail
+      if (typeof body?.code === 'string') code = body.code
     } catch {
       // not JSON: keep the generic message
     }
-    throw new StreamHttpError(response.status, detail)
+    throw new StreamHttpError(response.status, detail, code)
   }
 
   const reader = response.body.getReader()

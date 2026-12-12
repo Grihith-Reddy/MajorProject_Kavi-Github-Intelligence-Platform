@@ -210,7 +210,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             return JSONResponse(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                 headers={"Retry-After": "60"},
-                content={"detail": "Rate limit exceeded"},
+                content={"detail": "Rate limit exceeded", "code": "rate_limited"},
             )
 
         response = await call_next(request)
